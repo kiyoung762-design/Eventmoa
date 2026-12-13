@@ -986,6 +986,11 @@
     return m ? Number(m[2]) + "/" + Number(m[3]) : "";
   }
 
+  function clip(s, n) {
+    var v = String(s == null ? "" : s).trim();
+    return v.length > n ? v.slice(0, n - 1) + "…" : v;
+  }
+
   // 이벤트 카드 하나를 친구에게 보낸다 — 받는 사람은 그 이벤트가 펴진 앱으로 들어온다
   function shareEvent(ev) {
     if (!ev || !ev.id) return false;
@@ -993,7 +998,7 @@
       (ev.title ? "&q=" + encodeURIComponent(ev.title) : "");
     var title = "🎁 " + (ev.title || "산타박스 이벤트");
     var bits = [];
-    if (ev.prize) bits.push(ev.prize);
+    if (ev.prize) bits.push(clip(ev.prize, 40));
     if (ev.deadline) bits.push("마감 " + shortDate(ev.deadline));
     if (ev.winners) bits.push("당첨 " + Number(ev.winners).toLocaleString("ko-KR") + "명");
     bits.push(IOS_HINT);
