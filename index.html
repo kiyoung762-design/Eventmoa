@@ -3,17 +3,20 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>이벤트 모아 — 오늘 응모할 경품, 마감 임박순</title>
+<title>산타박스 — 오늘 응모할 경품, 마감 임박순</title>
 <meta name="description" content="한푼줍줍·모아득·오늘역대가에 흩어진 경품 이벤트를 마감 임박순으로 모아 보여줍니다. 로그인 없이 응모 가능한 이벤트, 자동 응모 대상(객관식·퀴즈)만 골라 볼 수 있어요." />
 <meta name="theme-color" content="#ef4b2f" />
-<meta name="application-name" content="이벤트 모아" />
+<meta name="application-name" content="산타박스" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="이벤트 모아" />
+<meta name="apple-mobile-web-app-title" content="산타박스" />
 <meta name="mobile-web-app-capable" content="yes" />
 <link rel="manifest" href="./manifest.json" />
-<link rel="icon" href="./icon-192.png" sizes="192x192" />
-<link rel="apple-touch-icon" href="./icon-192.png" />
+<link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="./favicon-16.png" sizes="16x16" type="image/png" />
+<link rel="icon" href="./favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
+<link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png" />
 <style>
   :root {
     --brand: #ef4b2f;
@@ -94,6 +97,7 @@
     font-size: 23px;
     backdrop-filter: blur(4px);
   }
+  .logo img { width: 34px; height: 34px; border-radius: 10px; display: block; }
   .brand h1 { font-size: 20px; font-weight: 800; margin: 0; letter-spacing: -.4px; }
   .brand p { margin: 2px 0 0; font-size: 12.5px; opacity: .9; }
   .install-btn {
@@ -467,6 +471,7 @@
     padding: 6px 18px 10px; line-height: 1.7;
   }
   .foot-note p { margin: 0; }
+  .foot-brand { font-weight: 700; color: #c0705c; font-size: 11.5px; letter-spacing: -.2px; }
   .foot-source {
     margin-top: 6px; padding-top: 6px;
     border-top: 1px solid #f1e8e2;
@@ -474,6 +479,28 @@
   }
   .foot-links { margin-top: 2px; }
   .foot-note a { color: #857a74; }
+
+  /* ---------- 시작 화면 ---------- */
+  .splash {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 32px; text-align: center; color: #fff; cursor: pointer;
+    background:
+      radial-gradient(110% 80% at 50% 18%, rgba(255, 214, 122, .45), transparent 62%),
+      linear-gradient(165deg, #ff6b3f 0%, var(--brand) 52%, var(--brand-deep) 100%);
+    transition: opacity .35s ease;
+  }
+  .splash.hide { opacity: 0; pointer-events: none; }
+  .splash-icon {
+    width: 108px; height: 108px; border-radius: 26px; padding: 0; display: block;
+    box-shadow: 0 14px 34px -14px rgba(90, 20, 8, .65), 0 0 0 1px rgba(255, 255, 255, .35);
+    background: #fdf6e8;
+  }
+  .splash-name {
+    font-size: 30px; font-weight: 900; letter-spacing: -1px; margin: 6px 0 0;
+    text-shadow: 0 2px 10px rgba(120, 30, 10, .28);
+  }
+  .splash-tag { font-size: 13px; margin: 0; opacity: .92; }
 
   .toast {
     position: fixed; left: 50%; bottom: calc(84px + var(--safe-bottom));
@@ -488,11 +515,16 @@
 </head>
 <body>
 <div class="app">
+  <div class="splash" id="splash" role="presentation" aria-hidden="true">
+    <img class="splash-icon" src="./icon-192.png" alt="" width="108" height="108" />
+    <p class="splash-name">산타박스</p>
+    <p class="splash-tag">오늘 응모할 경품, 마감 임박순</p>
+  </div>
   <header class="hero">
     <div class="brand">
-      <div class="logo" aria-hidden="true">🎁</div>
+      <div class="logo" aria-hidden="true"><img src="./icon-192.png" alt="" /></div>
       <div>
-        <h1>이벤트 모아</h1>
+        <h1>산타박스</h1>
         <p>오늘 응모할 수 있는 경품, 마감 임박순</p>
       </div>
       <button class="install-btn" id="installBtn" hidden>앱 설치</button>
@@ -597,6 +629,7 @@
   </main>
 
   <div class="foot-note">
+    <p class="foot-brand">산타박스 — 흩어진 경품 이벤트를 한 상자에</p>
     <p><span id="updatedAt">–</span></p>
     <p class="foot-source">
       이벤트 정보는 각 출처 사이트에서 수집한 요약입니다.<br />
@@ -625,6 +658,23 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
+
+<script>
+/* 시작 화면: 1.6초 뒤 저절로 사라지고, 누르면 바로 닫힌다. */
+(function () {
+  var s = document.getElementById("splash");
+  if (!s) return;
+  var closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    s.classList.add("hide");
+    setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 400);
+  }
+  setTimeout(close, 1600);
+  s.addEventListener("click", close);
+})();
+</script>
 
 <script>
 (function () {
