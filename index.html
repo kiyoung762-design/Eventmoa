@@ -660,7 +660,7 @@
 </div>
 
 <script>
-/* 시작 화면: 1.6초 뒤 저절로 사라지고, 누르면 바로 닫힌다. */
+/* 시작 화면: 2초 뒤 저절로 사라지고, 누르면 바로 닫힌다. */
 (function () {
   var s = document.getElementById("splash");
   if (!s) return;
@@ -671,7 +671,7 @@
     s.classList.add("hide");
     setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 400);
   }
-  setTimeout(close, 1600);
+  setTimeout(close, 2000);
   s.addEventListener("click", close);
 })();
 </script>
