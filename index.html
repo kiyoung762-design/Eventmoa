@@ -806,12 +806,23 @@
   // 수집기가 events.json 에 실어 보내는 auto_enterable 을 먼저 믿고, 필드가 없는
   // 예전 목록이면 같은 기준(로그인 없이 확인 + 퀴즈·투표·설문)으로 화면에서 판정한다.
   var AUTO_METHODS = ["퀴즈", "투표", "설문", "폼 작성", "간단 응모"];
+  var AUTO_HINTS = ["퀴즈", "객관식", "설문", "투표", "ox", "빙고", "초성", "십자말", "정답"];
+  var AUTO_BLOCK_WORDS = ["댓글", "덧글", "인스타", "릴스", "해시태그", "팔로우", "스토리", "체험단", "리뷰어", "방문", "매장", "구매", "배송지", "주소"];
   function autoEligible(ev) {
     if (!ev) return false;
     if (typeof ev.auto_enterable === "boolean") return ev.auto_enterable;
     if (ev.login_required !== false) return false;
     if (ev.flags && ev.flags.indexOf("mismatch") >= 0) return false;
-    return AUTO_METHODS.indexOf(ev.entry_method) >= 0;
+    var low = (ev.title + " " + ev.prize).toLowerCase().replace(/\s+/g, "");
+    for (var i = 0; i < AUTO_BLOCK_WORDS.length; i++) {
+      if (low.indexOf(AUTO_BLOCK_WORDS[i]) >= 0) return false;
+    }
+    if (AUTO_METHODS.indexOf(ev.entry_method) >= 0) return true;
+    if (ev.entry_method && ev.entry_method !== "기타") return false;
+    for (var j = 0; j < AUTO_HINTS.length; j++) {
+      if (low.indexOf(AUTO_HINTS[j]) >= 0) return true;
+    }
+    return false;
   }
   function autoCount() { return EVENTS.filter(autoEligible).length; }
 
