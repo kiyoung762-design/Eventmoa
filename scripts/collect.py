@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""이벤트 모아 — 경품 이벤트 수집 스크립트
+"""산타박스 — 경품 이벤트 수집 스크립트
 
 국내 경품·응모 이벤트 모음 사이트의 목록 페이지에서 이벤트를 모아
 앱이 읽는 events.json 을 만든다. (서버 없음, 순수 HTTP 요청만)
@@ -9,7 +9,7 @@
   1. 한푼줍줍       https://hanpun.xyz/                (페이지 내 __hp_MINE_DATA + 카드 속성)
   2. 모아득         https://moadeuk.com/giveaways       (목록 2개 탭 + 상세 페이지)
   3. 오늘역대가     https://yeokdaega.pages.dev/events/ (카드 마크업)
-  4. 이벤트모아     https://event.bapododi.cloud/       (2026-12-13 현재 도메인 없음 → 건너뜀)
+  4. 이벤트모아 사이트 https://event.bapododi.cloud/    (출처 사이트 이름. 2026-12-13 현재 도메인 없음 → 건너뜀)
 
 지켜야 할 것
   - User-Agent 를 밝히고, 요청 사이에 간격을 둔다(기본 2초). 하루 두 번만 실행.
@@ -1186,7 +1186,7 @@ def _fmt_won(v: int | None) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="이벤트 모아 — 경품 이벤트 수집")
+    ap = argparse.ArgumentParser(description="산타박스 — 경품 이벤트 수집")
     ap.add_argument("--out", default=os.path.join(ROOT, "events.json"), help="저장 경로")
     ap.add_argument("--delay", type=float, default=DEFAULT_DELAY, help="요청 사이 대기(초)")
     ap.add_argument("--no-verify", action="store_true", help="응모 링크 검증을 건너뜀")
