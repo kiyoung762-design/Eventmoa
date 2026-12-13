@@ -170,6 +170,31 @@
   }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .card.is-saved { border-color: #f7c3b8; background: linear-gradient(180deg, #fff8f6, #fff 40%); }
+  .card.is-done { border-color: #bfe4d1; background: linear-gradient(180deg, #f2fdf7, #fff 42%); }
+  .card.is-win {
+    border-color: #eec76f;
+    background: linear-gradient(180deg, #fffaeb, #fff 46%);
+    box-shadow: 0 0 0 3px rgba(246, 167, 35, .16), var(--shadow);
+  }
+
+  /* 카드 위 응모 상태 배지 */
+  .status-pill {
+    font-size: 11.5px; font-weight: 800; letter-spacing: -.2px;
+    padding: 4px 9px; border-radius: 9px;
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  }
+  .status-pill.done {
+    background: var(--ok); color: #fff;
+    box-shadow: 0 5px 12px -7px rgba(15, 143, 91, .95);
+  }
+  .status-pill.saved {
+    background: #f2ede9; color: #7b6f68; font-weight: 700;
+    border: 1px dashed #d8cdc6; padding: 3px 8px;
+  }
+  .status-pill.win {
+    background: linear-gradient(135deg, #ffd66e, #f6a723 60%, #e0901a);
+    color: #4a2c00; box-shadow: 0 5px 12px -7px rgba(180, 120, 0, .95);
+  }
 
   .card-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .dday {
@@ -290,6 +315,18 @@
   .filter-actions .ghost { flex: 1; padding: 11px; }
 
   /* ---------- 내 응모함 ---------- */
+  .saved-tally {
+    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 4px 7px; margin-bottom: 10px; padding: 9px 12px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  }
+  .saved-tally b { font-weight: 800; font-size: 14px; }
+  .saved-tally .t-done b { color: var(--ok); }
+  .saved-tally .t-win b { color: #b57a00; }
+  .saved-tally .t-lose b { color: #8a7f78; }
+  .saved-tally .sep { color: #ded3cc; }
+
   .saved-summary { display: flex; gap: 8px; margin-bottom: 12px; }
   .saved-summary div {
     flex: 1; background: var(--surface); border: 1px solid var(--line);
@@ -302,7 +339,20 @@
     padding: 12px 13px; margin-bottom: 9px; box-shadow: var(--shadow);
   }
   .saved-item.done { border-color: #cfe9db; }
-  .saved-item.win { border-color: #f3cf7a; background: linear-gradient(180deg, #fffaee, #fff 45%); }
+  .saved-item.win {
+    border: 1.5px solid #e8bf5c;
+    background: linear-gradient(180deg, #fffaec, #fffdf7 62%);
+    box-shadow: 0 0 0 3px rgba(246, 167, 35, .16), 0 10px 24px -18px rgba(160, 105, 0, .8);
+  }
+  .win-banner {
+    display: flex; align-items: center; gap: 8px;
+    margin: -1px 0 11px; padding: 9px 12px; border-radius: 12px;
+    background: linear-gradient(135deg, #ffd66e, #f6a723 58%, #de8d16);
+    color: #4a2c00; font-size: 17px; font-weight: 900; letter-spacing: -.4px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 16px -12px rgba(160, 105, 0, .9);
+  }
+  .win-banner .confetti { font-size: 20px; line-height: 1; }
+  .win-banner small { margin-left: auto; font-size: 11px; font-weight: 800; opacity: .78; letter-spacing: 0; }
   .saved-top { display: flex; align-items: flex-start; gap: 9px; }
   .check {
     width: 24px; height: 24px; flex: 0 0 24px; border-radius: 8px;
@@ -468,6 +518,7 @@
         <span class="spacer"></span>
         <span class="count" id="savedUpdated">기기에만 저장돼요</span>
       </div>
+      <div class="saved-tally" id="savedTally" hidden></div>
       <div class="saved-summary" id="savedSummary" hidden>
         <div><b id="sumSaved">0</b><span>담은 이벤트</span></div>
         <div><b id="sumDone">0</b><span>응모 완료</span></div>
@@ -691,11 +742,60 @@
   function filtered() { return sortEvents(EVENTS.filter(matches)); }
 
   /* ============ 카드 ============ */
+  // 저장 상태를 카드 배지·테두리에 반영한다.
+  function applyCardState(card, id) {
+    var s = saved[id];
+    card.classList.toggle("is-saved", !!s);
+    card.classList.toggle("is-done", !!(s && s.done));
+    card.classList.toggle("is-win", !!(s && s.result === "win"));
+  }
+
+  function statusPill(s) {
+    if (!s) return null;
+    if (s.result === "win") return el("span", "status-pill win", "🎉 당첨!");
+    if (s.done) return el("span", "status-pill done", "✓ 응모 완료");
+    return el("span", "status-pill saved", "담김");
+  }
+
+  // 카드 하나만 다시 칠한다(목록 전체 재렌더 없이).
+  function refreshCard(card, id) {
+    if (!card) return;
+    applyCardState(card, id);
+    var top = card.querySelector(".card-top");
+    if (top) {
+      var old = top.querySelector(".status-pill");
+      if (old) top.removeChild(old);
+      var pill = statusPill(saved[id]);
+      if (pill) top.insertBefore(pill, top.firstChild);
+    }
+    var btn = card.querySelector(".save-btn");
+    if (btn) {
+      btn.setAttribute("aria-pressed", saved[id] ? "true" : "false");
+      btn.innerHTML = saved[id] ? "★ 담음" : "☆ 응모함";
+    }
+  }
+
+  function syncListCards() {
+    document.querySelectorAll("#list .card").forEach(function (card) {
+      refreshCard(card, card.dataset.id);
+    });
+  }
+
+  // 어느 화면에서 상태가 바뀌든 탭 배지·목록 카드·응모함을 같이 맞춘다.
+  function refreshViews() {
+    updateSavedBadge();
+    syncListCards();
+    if (currentTab === "saved") renderSaved();
+  }
+
   function cardNode(ev) {
     var card = el("article", "card");
     card.dataset.id = ev.id;
+    applyCardState(card, ev.id);
 
     var top = el("div", "card-top");
+    var pill0 = statusPill(saved[ev.id]);
+    if (pill0) top.appendChild(pill0);
     var dd = ddayInfo(ev);
     top.appendChild(el("span", "dday " + dd.cls, dd.text));
     if (ev.prize_category && ev.prize_category !== "기타") top.appendChild(el("span", "tag cat", ev.prize_category));
@@ -752,10 +852,9 @@
     a.addEventListener("click", function () {
       if (saved[ev.id]) return;
       saveEvent(ev);
-      saveBtn.setAttribute("aria-pressed", "true");
-      saveBtn.innerHTML = "★ 담음";
-      card.classList.add("is-saved");
+      refreshCard(card, ev.id);
       updateSavedBadge();
+      if (currentTab === "saved") renderSaved();
       toast("응모함에 담았어요. 응모하고 체크해 두세요.");
     });
     foot.appendChild(a);
@@ -876,17 +975,14 @@
     if (saved[ev.id]) {
       delete saved[ev.id];
       persistSaved();
-      if (btn) { btn.setAttribute("aria-pressed", "false"); btn.innerHTML = "☆ 응모함"; }
       toast("응모함에서 뺐어요.");
     } else {
       saveEvent(ev);
-      if (btn) { btn.setAttribute("aria-pressed", "true"); btn.innerHTML = "★ 담음"; }
       toast("응모함에 담았어요.");
     }
     var card = btn && btn.closest ? btn.closest(".card") : null;
-    if (card) card.classList.toggle("is-saved", !!saved[ev.id]);
-    updateSavedBadge();
-    if (currentTab === "saved") renderSaved();
+    refreshCard(card, ev.id);
+    refreshViews();
   }
 
   function savedEntries() {
@@ -906,11 +1002,35 @@
         alive: !!live
       };
     }).sort(function (a, b) {
-      if (a.done !== b.done) return a.done ? 1 : -1;
+      var rank = function (e) { return e.result === "win" ? 0 : e.done ? 2 : 1; };
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       var ad = a.announce_date || a.deadline || "9999-12-31";
       var bd = b.announce_date || b.deadline || "9999-12-31";
       return ad < bd ? -1 : ad > bd ? 1 : 0;
     });
+  }
+
+  function renderTally(entries) {
+    var box = $("#savedTally");
+    arrayClear(box);
+    if (!entries.length) { box.hidden = true; return; }
+    var done = entries.filter(function (e) { return e.done; }).length;
+    var win = entries.filter(function (e) { return e.result === "win"; }).length;
+    var lose = entries.filter(function (e) { return e.result === "lose"; }).length;
+
+    function part(cls, label, n) {
+      var s = el("span", cls);
+      s.appendChild(document.createTextNode(label + " "));
+      s.appendChild(el("b", null, String(n)));
+      s.appendChild(document.createTextNode("건"));
+      box.appendChild(s);
+    }
+    part("t-done", "응모", done);
+    box.appendChild(el("span", "sep", "·"));
+    part("t-win", "당첨", win);
+    box.appendChild(el("span", "sep", "·"));
+    part("t-lose", "낙첨", lose);
+    box.hidden = false;
   }
 
   function renderSaved() {
@@ -921,6 +1041,7 @@
 
     if (!entries.length) {
       summary.hidden = true;
+      $("#savedTally").hidden = true;
       var wrap = el("div", "empty");
       wrap.appendChild(el("span", "emoji", "🗂️"));
       wrap.appendChild(el("h3", null, "응모함이 비어 있어요"));
@@ -935,6 +1056,7 @@
     }
 
     summary.hidden = false;
+    renderTally(entries);
     var doneCount = entries.filter(function (e) { return e.done; }).length;
     var upcoming = entries.filter(function (e) {
       if (!e.announce_date) return false;
@@ -951,6 +1073,14 @@
       if (e.done) item.classList.add("done");
       if (e.result === "win") item.classList.add("win");
 
+      if (e.result === "win") {
+        var banner = el("div", "win-banner");
+        banner.appendChild(el("span", "confetti", "🎉"));
+        banner.appendChild(el("span", null, "당첨!"));
+        banner.appendChild(el("small", null, "축하해요"));
+        item.appendChild(banner);
+      }
+
       var top = el("div", "saved-top");
       var check = el("button", "check");
       check.type = "button";
@@ -959,8 +1089,11 @@
       check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>';
       check.addEventListener("click", function () {
         saved[e.id].done = !saved[e.id].done;
+        if (!saved[e.id].done) saved[e.id].result = null;
         persistSaved();
         renderSaved();
+        syncListCards();
+        updateSavedBadge();
       });
       top.appendChild(check);
 
@@ -977,7 +1110,6 @@
         metaRow.appendChild(dl);
       }
       metaRow.appendChild(el("span", "badge method", e.source));
-      if (e.result === "win") metaRow.appendChild(el("span", "badge free", "🏆 당첨"));
       if (e.result === "lose") metaRow.appendChild(el("span", "badge unknown", "낙첨"));
       if (!e.alive) metaRow.appendChild(el("span", "badge unknown", "목록에서 내려감"));
       item.appendChild(metaRow);
@@ -996,13 +1128,14 @@
         winBtn.type = "button";
         winBtn.addEventListener("click", function () {
           saved[e.id].result = saved[e.id].result === "win" ? null : "win";
-          persistSaved(); renderSaved();
+          persistSaved(); renderSaved(); syncListCards();
+          if (saved[e.id].result === "win") toast("🎉 당첨! 축하해요. 목록에도 표시했어요.");
         });
         var loseBtn = el("button", "mini" + (e.result === "lose" ? " lose-on" : ""), "낙첨");
         loseBtn.type = "button";
         loseBtn.addEventListener("click", function () {
           saved[e.id].result = saved[e.id].result === "lose" ? null : "lose";
-          persistSaved(); renderSaved();
+          persistSaved(); renderSaved(); syncListCards();
         });
         row.appendChild(winBtn);
         row.appendChild(loseBtn);
@@ -1018,7 +1151,8 @@
         delete saved[e.id];
         persistSaved();
         renderSaved();
-        renderList();
+        syncListCards();
+        updateSavedBadge();
         toast("응모함에서 지웠어요.");
       });
       row.appendChild(del);
@@ -1271,6 +1405,15 @@
         deferredPrompt = null;
         $("#installBtn").hidden = true;
       });
+    });
+
+    // 다른 창·탭에서 응모 상태가 바뀌면 이 화면도 맞춘다.
+    window.addEventListener("storage", function (e) {
+      if (e.key !== SAVED_KEY && e.key !== null) return;
+      saved = loadSaved();
+      updateSavedBadge();
+      if (DATA) renderList();
+      if (currentTab === "saved") renderSaved();
     });
 
     if ("serviceWorker" in navigator) {
