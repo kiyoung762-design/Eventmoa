@@ -250,6 +250,7 @@
   .badge.unknown { background: #f7f4f2; color: #9c918a; font-weight: 600; }
   .badge.method { background: #eef4ff; color: #2f5fae; }
   .badge.multi { background: #f5f1ff; color: #6a4fd1; }
+  .badge.check { background: #fff6e5; color: #a9691a; border-color: #f2dcb4; }
   .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
   .cta {
     flex: 1; text-align: center; text-decoration: none;
@@ -853,6 +854,11 @@
     else badges.appendChild(el("span", "badge unknown", "로그인 확인 필요"));
     if (ev.entry_method) badges.appendChild(el("span", "badge method", ev.entry_method));
     if (ev.also_on && ev.also_on.length) badges.appendChild(el("span", "badge multi", "외 " + ev.also_on.length + "곳에도"));
+    if (ev.flags && ev.flags.indexOf("mismatch") >= 0) {
+      var chk = el("span", "badge check", "원문 확인 필요");
+      chk.title = "원문 페이지가 이 이벤트와 다를 수 있어요. 눌러서 확인해 주세요.";
+      badges.appendChild(chk);
+    }
     card.appendChild(badges);
 
     var foot = el("div", "card-foot");

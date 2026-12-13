@@ -34,8 +34,10 @@ import random
 import re
 import socket
 import sys
+import threading
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
@@ -727,6 +729,397 @@ def clean(events: list[dict], today: date) -> tuple[list[dict], int]:
     return out, expired
 
 
+# ---------------------------------------------------------------------------
+# 응모 링크 검증 — 죽은 링크·엉뚱한 링크 걸러내기
+# ---------------------------------------------------------------------------
+#  수집한 이벤트의 원문 링크를 하나씩 열어 본다.
+#    · 404/410, 도메인 소멸, 게시물이 사라져 홈으로 튕기는 경우, 본문 앞부분에 삭제·종료 문구
+#      → events.json 에서 제외
+#    · 살아 있어도 열린 페이지가 카드 제목과 무관(제목 불일치) → 지우지 않고 flags 에
+#      "mismatch" 를 달아 앱이 '원문 확인 필요' 배지로 보여 준다(오탐이 응모를 막지 않도록).
+#  지키는 것
+#    · 명시된 User-Agent 유지, 동시 요청 최대 5개, 타임아웃 10초.
+#    · HEAD 로 먼저 확인하고, 본문이 필요하거나 HEAD 가 막힌 곳만 GET.
+#    · 사이트당 연속 요청 사이 간격 유지(서버에 부담 주지 않게).
+#    · 판정이 애매하면 살려 둔다(5xx·타임아웃·인증서 오류 등은 제외하지 않는다).
+#    · 검증이 통째로 이상하면(절반 넘게 죽으면) 제외를 적용하지 않는다.
+
+VERIFY_WORKERS = 5
+VERIFY_TIMEOUT = 10
+VERIFY_HOST_GAP = 1.2  # 같은 사이트 연속 요청 최소 간격(초)
+VERIFY_MAX_BYTES = 250_000  # 본문은 앞부분만 읽는다
+VERIFY_MAX_DROP_RATIO = 0.4  # 이보다 많이 죽으면 검증 로직/네트워크 이상으로 보고 되돌린다
+
+# 로그인 벽·앱 설치 페이지·단축 링크처럼 본문을 읽어도 판단할 수 없는 곳.
+# 여기서는 상태 코드와 최종 주소만 보고 제목 일치 여부는 따지지 않는다.
+OPAQUE_HOSTS = (
+    "instagram.com",
+    "youtube.com",
+    "youtu.be",
+    "x.com",
+    "twitter.com",
+    "facebook.com",
+    "tiktok.com",
+    "threads.net",
+    "play.google.com",
+    "apps.apple.com",
+    "pf.kakao.com",
+    "toss.im",
+    "kakaobank.onelink.me",
+    "vo.la",
+    "sople.me",
+    "bit.ly",
+    "naver.me",
+    "link.coupang.com",
+)
+# 제목이 '네이버 폼', '엘포인트' 처럼 서비스 이름만 나오는 곳 → 제목 불일치 판정 제외
+GENERIC_TITLE_HOSTS = OPAQUE_HOSTS + (
+    "form.naver.com",
+    "lpoint.com",
+    "cafe.naver.com",  # 로그인 벽 → 제목이 '네이버 카페'
+)
+
+# 본문/제목에 이 문구가 있으면 게시물이 사라진 페이지로 본다.
+# '마감' 한 단어는 '마감임박' 같은 정상 표기에도 걸려서 쓰지 않는다.
+DEAD_PHRASES = (
+    "삭제된 게시물",
+    "삭제된 글",
+    "삭제된 이벤트",
+    "삭제되었거나",
+    "존재하지 않는 게시물",
+    "존재하지 않는 페이지",
+    "존재하지 않는 이벤트",
+    "게시물이 존재하지 않",
+    "페이지를 찾을 수 없",
+    "게시글이 없습니다",
+    "종료된 이벤트입니다",
+    "마감된 이벤트입니다",
+    "이미 종료된 이벤트",
+    "이벤트가 종료되었",
+    "not found",
+)
+DEAD_PHRASE_SCAN_CHARS = 1500  # 페이지 앞부분(제목·본문 도입부)만 본다
+
+HOME_PATHS = {
+    "",
+    "/",
+    "/index.html",
+    "/index.htm",
+    "/index.php",
+    "/index.jsp",
+    "/index.do",
+    "/main",
+    "/main.html",
+    "/main.php",
+    "/home",
+    "/default.asp",
+}
+
+_host_gate_lock = threading.Lock()
+_host_last_hit: dict[str, float] = {}
+
+
+def _host_of(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def _host_matches(host: str, names: tuple[str, ...]) -> bool:
+    return any(host == n or host.endswith("." + n) for n in names)
+
+
+def _wait_turn(host: str, gap: float) -> None:
+    """같은 사이트에 연속으로 붙을 때 최소 gap 초를 띄운다(스레드 공용)."""
+    if not host or gap <= 0:
+        return
+    while True:
+        with _host_gate_lock:
+            now = time.monotonic()
+            last = _host_last_hit.get(host, 0.0)
+            if now - last >= gap:
+                _host_last_hit[host] = now
+                return
+            wait = gap - (now - last)
+        time.sleep(min(max(wait, 0.05), gap))
+
+
+def _decode_body(raw: bytes, ctype: str) -> str:
+    m = re.search(r"charset=([\w-]+)", ctype or "", re.I)
+    candidates = [m.group(1)] if m else []
+    candidates += ["utf-8", "cp949", "euc-kr"]
+    for enc in candidates:
+        try:
+            return raw.decode(enc)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _is_home_like(url: str) -> bool:
+    u = urlparse(url)
+    return (u.path or "").strip().lower() in HOME_PATHS and not (u.query or "").strip()
+
+
+def _page_signals(page: str) -> tuple[str, str]:
+    """(제목 신호, 본문 텍스트) 를 뽑는다."""
+    heads: list[str] = []
+    for pat in (
+        r"<title[^>]*>(.*?)</title>",
+        r"<meta[^>]+property=[\"']og:title[\"'][^>]*?content=[\"']([^\"']*)[\"']",
+        r"<meta[^>]+name=[\"']title[\"'][^>]*?content=[\"']([^\"']*)[\"']",
+        r"<h1[^>]*>(.*?)</h1>",
+    ):
+        for m in re.finditer(pat, page, re.S | re.I):
+            heads.append(strip_tags(m.group(1)))
+    body = strip_tags(page)
+    return WS_RE.sub(" ", " ".join(h for h in heads if h)).strip(), body
+
+
+def _shingles(text: str, n: int = 2) -> set[str]:
+    t = re.sub(r"[^0-9a-z가-힣]+", "", unicodedata.normalize("NFKC", text or "").lower())
+    if len(t) < n:
+        return {t} if t else set()
+    return {t[i : i + n] for i in range(len(t) - n + 1)}
+
+
+def _title_agreement(title: str, head: str, body: str) -> float:
+    """카드 제목의 글자 2-gram 이 페이지 제목·본문에 얼마나 겹치는지(0~1)."""
+    want = _shingles(title)
+    if len(want) < 4:  # 너무 짧은 제목은 판정하지 않는다
+        return 1.0
+    corpus = _shingles(head) | _shingles(body[:20000])
+    if not corpus:
+        return 1.0  # 읽을 글자가 없는 페이지(스크립트 전용)는 판정하지 않는다
+    return len(want & corpus) / len(want)
+
+
+def _check_link(url: str, event_title: str, gap: float, timeout: int) -> dict:
+    """링크 하나를 열어 본다. dead/mismatch 판단에 필요한 것만 돌려준다."""
+    host = _host_of(url)
+    res: dict = {
+        "url": url,
+        "host": host,
+        "status": None,
+        "final": url,
+        "dead": None,
+        "note": "",
+        "agreement": None,
+        "mismatch": False,
+        "title": "",
+        "body_head": "",
+        "body_text": "",
+    }
+    opaque = _host_matches(host, OPAQUE_HOSTS)
+    if requests is None:  # 표준 라이브러리만 있으면 검증은 건너뛴다(살려 둔다)
+        res["note"] = "requests 없음 — 검증 생략"
+        return res
+
+    headers = {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ko-KR,ko;q=0.9,en;q=0.8",
+    }
+
+    def _req(method: str):
+        _wait_turn(host, gap)
+        return requests.request(method, url, headers=headers, timeout=timeout, allow_redirects=True, stream=True)
+
+    def _read(resp) -> bytes:
+        chunks, total = [], 0
+        for chunk in resp.iter_content(16384):
+            if not chunk:
+                continue
+            chunks.append(chunk)
+            total += len(chunk)
+            if total >= VERIFY_MAX_BYTES:
+                break
+        return b"".join(chunks)
+
+    def _fill_from_get() -> None:
+        resp = _req("GET")
+        try:
+            res["status"] = resp.status_code
+            res["final"] = str(resp.url)
+            raw = _read(resp)
+            ctype = resp.headers.get("Content-Type", "")
+        finally:
+            resp.close()
+        page = _decode_body(raw, ctype)
+        head, body = _page_signals(page)
+        res["title"] = head[:120]
+        res["body_head"] = body[:DEAD_PHRASE_SCAN_CHARS]
+        res["body_text"] = body[:30000]
+
+    # 1차는 HEAD, 연결이 안 되면 2차는 GET 으로 다시 시도한다.
+    for attempt in (1, 2):
+        method = "HEAD" if attempt == 1 else "GET"
+        try:
+            resp = _req(method)
+            try:
+                res["status"] = resp.status_code
+                res["final"] = str(resp.url)
+            finally:
+                resp.close()
+            status = res["status"]
+            if method == "HEAD":
+                if status in (404, 410):
+                    break  # 더 볼 것 없이 죽은 링크
+                # 본문이 필요하거나(제목·문구 확인) HEAD 가 막힌 곳은 GET 으로 다시 본다.
+                if (not opaque) or status >= 400:
+                    _fill_from_get()
+            break
+        except requests.exceptions.SSLError:
+            res["note"] = "인증서 오류(살려 둠)"
+            break
+        except requests.exceptions.Timeout:
+            if attempt == 2:
+                res["note"] = "응답 없음(살려 둠)"
+            else:
+                time.sleep(1.0)
+        except Exception as e:  # noqa: BLE001 - 연결 실패·DNS 실패 등
+            if attempt == 2:
+                msg = str(e).lower()
+                if any(
+                    k in msg
+                    for k in ("name or service not known", "nodename nor servname", "failed to resolve", "name resolution", "getaddrinfo", "nxdomain")
+                ):
+                    res["dead"] = "도메인 없음"
+                else:
+                    res["note"] = f"접속 실패(살려 둠): {type(e).__name__}"
+            else:
+                time.sleep(1.0)
+
+    if res["dead"]:
+        return res
+    status = res["status"]
+    if status is None:
+        return res
+    if status in (404, 410):
+        res["dead"] = f"HTTP {status}"
+        return res
+    if status >= 400:
+        res["note"] = res["note"] or f"HTTP {status}(살려 둠)"
+        return res
+
+    # 게시물 주소가 사라지고 사이트 홈으로 보내는 경우(게시물 → 목록/홈 리다이렉트)
+    if _is_home_like(res["final"]) and not _is_home_like(url):
+        res["dead"] = "홈으로 리다이렉트"
+        return res
+
+    # 본문 앞부분에 삭제·종료 문구가 있는 경우
+    blob = (res.get("body_head") or "").lower()
+    if blob:
+        for phrase in DEAD_PHRASES:
+            if phrase in blob:
+                res["dead"] = f"본문 문구: '{phrase}'"
+                return res
+
+    # 살아 있어도 카드 제목과 무관한 페이지면 '원문 확인 필요'로 표시(제외하지 않음)
+    if not _host_matches(host, GENERIC_TITLE_HOSTS) and res.get("body_text"):
+        agreement = _title_agreement(event_title, res.get("title", ""), res.get("body_text", ""))
+        res["agreement"] = round(agreement, 2)
+        if agreement < 0.25:
+            res["mismatch"] = True
+    return res
+
+
+def verify_links(
+    events: list[dict],
+    gap: float = VERIFY_HOST_GAP,
+    timeout: int = VERIFY_TIMEOUT,
+    workers: int = VERIFY_WORKERS,
+) -> tuple[list[dict], dict]:
+    """이벤트 목록의 응모 링크를 검증해 (남길 이벤트, 통계) 를 돌려준다."""
+    if not events:
+        return events, {"checked": 0, "alive": 0, "dead": 0, "flagged": 0, "by_source": {}}
+
+    started = time.time()
+    log(f"링크 검증 시작 · {len(events)}건 · 동시 {workers} · 사이트 간격 {gap}초 · 타임아웃 {timeout}초")
+
+    results: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {
+            pool.submit(_check_link, ev.get("link", ""), ev.get("title", ""), gap, timeout): ev["id"]
+            for ev in events
+        }
+        done = 0
+        for fut in as_completed(futures):
+            eid = futures[fut]
+            try:
+                results[eid] = fut.result()
+            except Exception as e:  # noqa: BLE001
+                results[eid] = {"dead": None, "note": f"검사 오류(살려 둠): {e}", "mismatch": False}
+            done += 1
+            if done % 50 == 0:
+                log(f"  ... {done}/{len(events)}건 확인")
+
+    kept: list[dict] = []
+    dropped: list[dict] = []
+    by_source: dict[str, dict[str, int]] = {}
+    for ev in events:
+        r = results.get(ev["id"], {})
+        src = ev.get("source", "?")
+        st = by_source.setdefault(src, {"collected": 0, "alive": 0, "dead": 0, "flagged": 0})
+        st["collected"] += 1
+        if r.get("mismatch"):
+            ev.setdefault("flags", [])
+            if "mismatch" not in ev["flags"]:
+                ev["flags"].append("mismatch")
+        if r.get("dead"):
+            st["dead"] += 1
+            dropped.append({"id": ev["id"], "source": src, "title": ev.get("title", ""), "link": ev.get("link", ""), "reason": r["dead"]})
+            continue
+        kept.append(ev)
+        st["alive"] += 1
+        if ev.get("flags"):
+            st["flagged"] += 1
+
+    # 검증이 통째로 이상한 경우(네트워크 장애 등)는 제외를 적용하지 않는다.
+    if len(events) >= 20 and len(dropped) / len(events) > VERIFY_MAX_DROP_RATIO:
+        log(f"!! 검증 결과 제외가 {len(dropped)}/{len(events)}건 — 검증 로직·네트워크 이상으로 보고 제외를 적용하지 않습니다.")
+        for d in dropped[:5]:
+            log(f"   (보류) {d['source']} {d['reason']} · {d['link']}")
+        kept = list(events)
+        dropped = []
+        for st in by_source.values():
+            st["dead"] = 0
+            st["alive"] = st["collected"]
+            st["flagged"] = 0  # 위에서 flags 는 이미 붙였으니 다시 센다
+        for ev in kept:
+            if ev.get("flags"):
+                by_source.get(ev.get("source", "?"), {}).setdefault("flagged", 0)
+                by_source[ev.get("source", "?")]["flagged"] += 1
+
+    for src, st in sorted(by_source.items(), key=lambda kv: -kv[1]["collected"]):
+        log(
+            f"  · {src}: 수집 {st['collected']}건 → 생존 {st['alive']}건 / 제외 {st['dead']}건 / 확인 필요 {st['flagged']}건"
+        )
+    if dropped:
+        by_reason: dict[str, int] = {}
+        for d in dropped:
+            by_reason[d["reason"]] = by_reason.get(d["reason"], 0) + 1
+        log("  제외 사유: " + ", ".join(f"{k} {v}건" for k, v in sorted(by_reason.items(), key=lambda kv: -kv[1])))
+        log("  제외 예시(최대 8건):")
+        for d in dropped[:8]:
+            log(f"    - [{d['source']}] {d['title'][:36]} · {d['reason']} · {d['link'][:80]}")
+
+    stats = {
+        "checked": len(events),
+        "alive": len(kept),
+        "dead": len(dropped),
+        "flagged": sum(1 for ev in kept if ev.get("flags")),
+        "by_source": by_source,
+        "elapsed": round(time.time() - started, 1),
+    }
+    log(
+        f"링크 검증 완료 · 검사 {stats['checked']}건 → 생존 {stats['alive']}건, 제외 {stats['dead']}건, "
+        f"확인 필요 {stats['flagged']}건 ({stats['elapsed']}초)"
+    )
+    return kept, stats
+
+
 def _fmt_won(v: int | None) -> str:
     if not v:
         return "-"
@@ -740,6 +1133,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="이벤트 모아 — 경품 이벤트 수집")
     ap.add_argument("--out", default=os.path.join(ROOT, "events.json"), help="저장 경로")
     ap.add_argument("--delay", type=float, default=DEFAULT_DELAY, help="요청 사이 대기(초)")
+    ap.add_argument("--no-verify", action="store_true", help="응모 링크 검증을 건너뜀")
+    ap.add_argument("--verify-gap", type=float, default=VERIFY_HOST_GAP, help="같은 사이트 연속 요청 간격(초)")
+    ap.add_argument("--verify-timeout", type=int, default=VERIFY_TIMEOUT, help="링크 검증 타임아웃(초)")
     args = ap.parse_args()
 
     started = time.time()
@@ -789,10 +1185,22 @@ def main() -> int:
     log(f"중복 제거 {total_raw} → {len(merged)}건 (중복 {dup}건)")
     log(f"마감 지난 이벤트 {expired}건 제외 → 최종 {len(events)}건")
 
+    verify_stats: dict = {"checked": 0, "alive": len(events), "dead": 0, "flagged": 0, "by_source": {}}
+    if not args.no_verify:
+        events, verify_stats = verify_links(events, gap=args.verify_gap, timeout=args.verify_timeout)
+    else:
+        log("링크 검증 건너뜀(--no-verify)")
+
     doc = {
         "generated_at": collected_at,
         "generated_at_kst": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
         "count": len(events),
+        "verify": {
+            "checked": verify_stats.get("checked", 0),
+            "dead": verify_stats.get("dead", 0),
+            "flagged": verify_stats.get("flagged", 0),
+            "by_source": verify_stats.get("by_source", {}),
+        },
         "sources": sources_meta,
         "events": events,
     }
