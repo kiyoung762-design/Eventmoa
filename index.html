@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>이벤트 모아 — 오늘 응모할 경품, 마감 임박순</title>
+<meta name="description" content="한푼줍줍·모아득·오늘역대가에 흩어진 경품 이벤트를 마감 임박순으로 모아 보여줍니다. 로그인 없이 응모 가능한 이벤트만 골라 볼 수 있어요." />
+<meta name="theme-color" content="#ef4b2f" />
+<meta name="application-name" content="이벤트 모아" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="이벤트 모아" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icon-192.png" sizes="192x192" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<style>
+  :root {
+    --brand: #ef4b2f;
+    --brand-deep: #d13a20;
+    --brand-soft: #ffece6;
+    --gold: #f6a723;
+    --bg: #faf6f3;
+    --surface: #ffffff;
+    --ink: #1e1a18;
+    --ink-2: #4a423e;
+    --muted: #857a74;
+    --line: #efe6e0;
+    --ok: #0f8f5b;
+    --ok-soft: #e6f6ee;
+    --warn: #d97706;
+    --warn-soft: #fef3e2;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(45, 30, 22, .04), 0 8px 20px -12px rgba(45, 30, 22, .18);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: inherit; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--bg);
+    position: relative;
+    padding-bottom: calc(74px + var(--safe-bottom));
+  }
+  @media (min-width: 560px) {
+    body { background: #f0e9e4; }
+    .app { box-shadow: 0 0 0 1px var(--line), 0 20px 60px -30px rgba(45, 30, 22, .35); }
+  }
+
+  /* ---------- 상단 ---------- */
+  .hero {
+    background:
+      radial-gradient(120% 90% at 88% -10%, rgba(255, 214, 122, .55), transparent 60%),
+      linear-gradient(160deg, #ff6b3f 0%, var(--brand) 52%, var(--brand-deep) 100%);
+    color: #fff;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 18px 20px;
+    border-radius: 0 0 26px 26px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute; right: -40px; top: -30px; width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255,255,255,.22), transparent 65%);
+    border-radius: 50%;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; position: relative; z-index: 1; }
+  .logo {
+    width: 44px; height: 44px; flex: 0 0 44px;
+    background: rgba(255, 255, 255, .18);
+    border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 14px;
+    display: grid; place-items: center;
+    font-size: 23px;
+    backdrop-filter: blur(4px);
+  }
+  .brand h1 { font-size: 20px; font-weight: 800; margin: 0; letter-spacing: -.4px; }
+  .brand p { margin: 2px 0 0; font-size: 12.5px; opacity: .9; }
+  .install-btn {
+    margin-left: auto; z-index: 1;
+    background: rgba(255, 255, 255, .95); color: var(--brand-deep);
+    border: 0; border-radius: 999px; padding: 7px 12px;
+    font-size: 12px; font-weight: 700;
+  }
+  .hero-stats {
+    display: flex; gap: 8px; margin-top: 16px; position: relative; z-index: 1;
+  }
+  .stat {
+    flex: 1; background: rgba(255, 255, 255, .14);
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 14px; padding: 9px 11px;
+  }
+  .stat b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
+  .stat span { font-size: 11.5px; opacity: .88; }
+  .search-box {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 12px; position: relative; z-index: 1;
+    background: rgba(255, 255, 255, .96);
+    border-radius: 14px; padding: 0 12px;
+    box-shadow: 0 6px 18px -12px rgba(120, 40, 20, .8);
+  }
+  .search-box svg { flex: 0 0 18px; color: var(--muted); }
+  .search-box input {
+    flex: 1; border: 0; outline: 0; background: transparent;
+    padding: 12px 0; font-size: 14px; color: var(--ink);
+  }
+  .search-box input::placeholder { color: #a99e98; }
+  .search-clear {
+    border: 0; background: #f1e9e4; color: var(--muted);
+    width: 22px; height: 22px; border-radius: 50%; font-size: 12px;
+    display: none; place-items: center; padding: 0;
+  }
+  .search-clear.show { display: grid; }
+
+  /* ---------- 목록 ---------- */
+  .tab-panel { padding: 14px 14px 24px; }
+  .panel-head {
+    display: flex; align-items: center; gap: 8px;
+    margin: 2px 2px 10px;
+  }
+  .panel-head h2 { font-size: 15px; font-weight: 800; margin: 0; letter-spacing: -.2px; }
+  .panel-head .spacer { flex: 1; }
+  .count { font-size: 12.5px; color: var(--muted); }
+
+  .sortbar { display: flex; align-items: center; gap: 8px; margin: 2px 2px 10px; }
+  .sort-select {
+    appearance: none; border: 1px solid var(--line); background: var(--surface);
+    color: var(--ink-2); font-size: 12.5px; font-weight: 600;
+    padding: 7px 26px 7px 11px; border-radius: 10px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23857a74' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>");
+    background-repeat: no-repeat; background-position: right 9px center;
+  }
+  .active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 2px 10px; }
+  .chip-x {
+    border: 1px solid var(--line); background: var(--surface);
+    border-radius: 999px; padding: 5px 10px; font-size: 12px; color: var(--ink-2);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip-x b { color: var(--brand); font-weight: 700; }
+
+  .cards { display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 13px 14px 12px;
+    box-shadow: var(--shadow);
+    animation: rise .22s ease both;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .card.is-saved { border-color: #f7c3b8; background: linear-gradient(180deg, #fff8f6, #fff 40%); }
+
+  .card-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dday {
+    font-size: 11.5px; font-weight: 800; letter-spacing: -.2px;
+    padding: 3px 8px; border-radius: 8px;
+    background: #f3eeea; color: var(--ink-2);
+  }
+  .dday.soon { background: var(--brand-soft); color: var(--brand-deep); }
+  .dday.today { background: var(--brand); color: #fff; }
+  .dday.always { background: #eef2f6; color: #4a5a68; }
+  .tag {
+    font-size: 11px; padding: 3px 7px; border-radius: 7px;
+    background: #f6f1ee; color: var(--muted);
+  }
+  .tag.cat { background: #f3f0ff; color: #5a45c9; }
+  .save-btn {
+    margin-left: auto; border: 1px solid var(--line); background: #fff;
+    border-radius: 9px; padding: 5px 9px; font-size: 11.5px; font-weight: 700; color: var(--ink-2);
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .save-btn[aria-pressed="true"] { background: var(--brand-soft); border-color: #f6bcae; color: var(--brand-deep); }
+
+  .card h3 {
+    font-size: 15.5px; font-weight: 700; line-height: 1.38;
+    margin: 9px 0 0; letter-spacing: -.3px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .prize-line {
+    margin: 7px 0 0; font-size: 13px; color: var(--ink-2);
+    display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
+  }
+  .prize-line .gift { color: var(--brand); }
+  .prize-line .prize-text {
+    flex: 1 1 60%; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .value-pill {
+    font-size: 11.5px; font-weight: 800; color: #8a5a00;
+    background: #fff4dd; border-radius: 7px; padding: 2px 7px; white-space: nowrap;
+  }
+  .meta-line {
+    margin: 8px 0 0; font-size: 12px; color: var(--muted);
+    display: flex; flex-wrap: wrap; gap: 4px 10px;
+  }
+  .meta-line b { color: var(--ink-2); font-weight: 700; }
+  .badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+  .badge {
+    font-size: 11px; font-weight: 700; border-radius: 7px; padding: 3px 7px;
+    border: 1px solid transparent;
+  }
+  .badge.free { background: var(--ok-soft); color: var(--ok); }
+  .badge.need { background: #f2efed; color: #7b6f68; }
+  .badge.unknown { background: #f7f4f2; color: #9c918a; font-weight: 600; }
+  .badge.method { background: #eef4ff; color: #2f5fae; }
+  .badge.multi { background: #f5f1ff; color: #6a4fd1; }
+  .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+  .cta {
+    flex: 1; text-align: center; text-decoration: none;
+    background: linear-gradient(180deg, #ff6a44, var(--brand));
+    color: #fff; font-size: 13px; font-weight: 800;
+    padding: 10px 12px; border-radius: 12px; letter-spacing: -.2px;
+    box-shadow: 0 8px 16px -12px rgba(239, 75, 47, .9);
+  }
+  .cta:active { transform: translateY(1px); }
+  .ghost {
+    border: 1px solid var(--line); background: #fff; border-radius: 12px;
+    padding: 9px 11px; font-size: 12.5px; color: var(--ink-2); font-weight: 600;
+  }
+
+  .load-more {
+    width: 100%; margin-top: 12px; padding: 12px;
+    border: 1px dashed #e2d5cc; background: transparent; border-radius: 14px;
+    font-size: 13px; color: var(--ink-2); font-weight: 700;
+  }
+
+  /* ---------- 빈 화면 ---------- */
+  .empty {
+    text-align: center; padding: 46px 22px; color: var(--muted);
+  }
+  .empty .emoji { font-size: 44px; display: block; margin-bottom: 12px; }
+  .empty h3 { font-size: 16px; color: var(--ink); margin: 0 0 8px; font-weight: 800; }
+  .empty p { font-size: 13px; margin: 0 auto 16px; max-width: 300px; line-height: 1.6; }
+  .empty .ghost { background: #fff; }
+  .skeleton { height: 96px; border-radius: var(--radius); background: linear-gradient(100deg, #f2ece7 20%, #faf6f3 40%, #f2ece7 60%); background-size: 220% 100%; animation: shimmer 1.2s infinite linear; }
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+
+  /* ---------- 필터 ---------- */
+  .filter-group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .filter-group h3 { font-size: 13.5px; margin: 0 0 10px; font-weight: 800; letter-spacing: -.2px; }
+  .filter-group p.hint { font-size: 12px; color: var(--muted); margin: -4px 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .choice {
+    border: 1px solid var(--line); background: #fff; color: var(--ink-2);
+    border-radius: 999px; padding: 8px 13px; font-size: 13px; font-weight: 600;
+  }
+  .choice[aria-pressed="true"] {
+    background: var(--brand); border-color: var(--brand); color: #fff;
+    box-shadow: 0 6px 14px -10px rgba(239, 75, 47, .9);
+  }
+  .switch-row { display: flex; align-items: flex-start; gap: 12px; }
+  .switch-row .text { flex: 1; }
+  .switch-row .text b { display: block; font-size: 13.5px; font-weight: 700; }
+  .switch-row .text span { font-size: 12px; color: var(--muted); }
+  .switch {
+    position: relative; width: 46px; height: 27px; flex: 0 0 46px;
+    border-radius: 999px; background: #e6ded9; border: 0; padding: 0;
+    transition: background .18s ease; margin-top: 2px;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 21px; height: 21px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.22); transition: transform .18s ease;
+  }
+  .switch[aria-checked="true"] { background: var(--brand); }
+  .switch[aria-checked="true"]::after { transform: translateX(19px); }
+  .filter-actions { position: sticky; bottom: calc(64px + var(--safe-bottom)); display: flex; gap: 8px; margin-top: 14px; }
+  .filter-actions .cta { flex: 2; }
+  .filter-actions .ghost { flex: 1; padding: 11px; }
+
+  /* ---------- 내 응모함 ---------- */
+  .saved-summary { display: flex; gap: 8px; margin-bottom: 12px; }
+  .saved-summary div {
+    flex: 1; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; padding: 10px 11px; text-align: center;
+  }
+  .saved-summary b { display: block; font-size: 18px; font-weight: 800; }
+  .saved-summary span { font-size: 11.5px; color: var(--muted); }
+  .saved-item {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 13px; margin-bottom: 9px; box-shadow: var(--shadow);
+  }
+  .saved-item.done { border-color: #cfe9db; }
+  .saved-item.win { border-color: #f3cf7a; background: linear-gradient(180deg, #fffaee, #fff 45%); }
+  .saved-top { display: flex; align-items: flex-start; gap: 9px; }
+  .check {
+    width: 24px; height: 24px; flex: 0 0 24px; border-radius: 8px;
+    border: 1.5px solid #ddd2cb; background: #fff; display: grid; place-items: center;
+    padding: 0; margin-top: 1px;
+  }
+  .check[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .check svg { width: 14px; height: 14px; }
+  .saved-title { flex: 1; min-width: 0; }
+  .saved-title h3 { font-size: 14px; margin: 0; font-weight: 700; line-height: 1.35; }
+  .saved-title p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .saved-title .prize { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .saved-row { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+  .mini {
+    border: 1px solid var(--line); background: #fff; border-radius: 9px;
+    padding: 6px 9px; font-size: 11.5px; font-weight: 700; color: var(--ink-2);
+    text-decoration: none;
+  }
+  .mini.win-on { background: #fff3d3; border-color: #f0cf85; color: #8a5a00; }
+  .mini.lose-on { background: #f4f1ef; color: #8a7f78; }
+  .mini.link { margin-left: auto; color: var(--brand-deep); border-color: #f6cdc2; background: #fff7f4; }
+  .mini.del { color: #a2968f; }
+  .announce {
+    margin-top: 9px; font-size: 12px; padding: 8px 10px; border-radius: 10px;
+    background: #f8f4f1; color: var(--ink-2); display: flex; gap: 7px; align-items: center;
+  }
+  .announce.past { background: var(--warn-soft); color: #8a5300; }
+  .announce b { font-weight: 800; }
+
+  /* ---------- 하단 탭 ---------- */
+  .tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 520px;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: rgba(255, 255, 255, .96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+    padding: 6px 6px calc(6px + var(--safe-bottom));
+    z-index: 30;
+  }
+  .tab-btn {
+    border: 0; background: transparent; border-radius: 12px;
+    padding: 8px 4px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: #a2998f; font-size: 11.5px; font-weight: 700; position: relative;
+  }
+  .tab-btn svg { width: 21px; height: 21px; }
+  .tab-btn[aria-selected="true"] { color: var(--brand); background: #fff4f0; }
+  .tab-btn .dot {
+    position: absolute; top: 4px; right: calc(50% - 18px);
+    width: 8px; height: 8px; border-radius: 50%; background: var(--brand);
+    display: none;
+  }
+  .tab-btn .dot.show { display: block; }
+  .tab-btn .count-badge {
+    position: absolute; top: 3px; right: calc(50% - 24px);
+    min-width: 17px; height: 17px; padding: 0 4px;
+    border-radius: 999px; background: var(--brand); color: #fff;
+    font-size: 10.5px; font-weight: 800; display: none; place-items: center;
+  }
+  .tab-btn .count-badge.show { display: grid; }
+
+  .foot-note {
+    text-align: center; font-size: 11.5px; color: #a99e98;
+    padding: 6px 18px 10px; line-height: 1.7;
+  }
+  .foot-note a { color: #857a74; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(84px + var(--safe-bottom));
+    transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+    background: #2b2320; color: #fff; font-size: 12.5px; font-weight: 600;
+    padding: 9px 14px; border-radius: 999px; z-index: 50;
+    transition: opacity .18s ease, transform .18s ease;
+    max-width: 88vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hero">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🎁</div>
+      <div>
+        <h1>이벤트 모아</h1>
+        <p>오늘 응모할 수 있는 경품, 마감 임박순</p>
+      </div>
+      <button class="install-btn" id="installBtn" hidden>앱 설치</button>
+    </div>
+
+    <div class="hero-stats">
+      <div class="stat"><b id="statOpen">–</b><span>오늘 응모 가능</span></div>
+      <div class="stat"><b id="statWeek">–</b><span>이번 주 마감</span></div>
+      <div class="stat"><b id="statFree">–</b><span>로그인 없이</span></div>
+    </div>
+
+    <label class="search-box" for="q">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      <input id="q" type="search" placeholder="경품·이벤트 검색 (예: 상품권, 커피)" autocomplete="off" />
+      <button class="search-clear" id="qClear" type="button" aria-label="검색어 지우기">✕</button>
+    </label>
+  </header>
+
+  <main>
+    <!-- 오늘의 이벤트 -->
+    <section class="tab-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events">
+      <div class="sortbar">
+        <label class="sr-only" for="sort">정렬</label>
+        <select class="sort-select" id="sort">
+          <option value="deadline">마감 임박순</option>
+          <option value="value">경품 가치 큰 순</option>
+          <option value="winners">당첨 인원 많은 순</option>
+        </select>
+        <span class="spacer" style="flex:1"></span>
+        <span class="count" id="listCount">불러오는 중…</span>
+      </div>
+      <div class="active-filters" id="activeFilters"></div>
+      <div class="cards" id="list" aria-live="polite"></div>
+      <div id="listEmpty"></div>
+      <button class="load-more" id="loadMore" hidden>더 보기</button>
+    </section>
+
+    <!-- 필터 -->
+    <section class="tab-panel" id="panel-filter" role="tabpanel" aria-labelledby="tab-filter" hidden>
+      <div class="panel-head">
+        <h2>필터</h2>
+        <span class="spacer"></span>
+        <span class="count" id="filterCount">–</span>
+      </div>
+
+      <div class="filter-group">
+        <h3>경품 종류</h3>
+        <div class="chips" id="categoryChips"></div>
+      </div>
+
+      <div class="filter-group">
+        <h3>응모 방식</h3>
+        <p class="hint">여러 개를 고르면 그중 하나라도 맞는 이벤트를 보여줘요.</p>
+        <div class="chips" id="methodChips"></div>
+      </div>
+
+      <div class="filter-group">
+        <div class="switch-row">
+          <div class="text">
+            <b>로그인 없이 응모 가능한 것만</b>
+            <span>회원가입·로그인 없이 참여할 수 있다고 확인된 이벤트만 보여줘요.</span>
+          </div>
+          <button class="switch" id="loginFreeSwitch" role="switch" aria-checked="false" aria-label="로그인 없이 응모 가능한 것만 보기"></button>
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <button class="ghost" id="resetFilters" type="button">초기화</button>
+        <a class="cta" id="applyFilters" href="#events" role="button">목록 보기</a>
+      </div>
+    </section>
+
+    <!-- 내 응모함 -->
+    <section class="tab-panel" id="panel-saved" role="tabpanel" aria-labelledby="tab-saved" hidden>
+      <div class="panel-head">
+        <h2>내 응모함</h2>
+        <span class="spacer"></span>
+        <span class="count" id="savedUpdated">기기에만 저장돼요</span>
+      </div>
+      <div class="saved-summary" id="savedSummary" hidden>
+        <div><b id="sumSaved">0</b><span>담은 이벤트</span></div>
+        <div><b id="sumDone">0</b><span>응모 완료</span></div>
+        <div><b id="sumAnnounce">0</b><span>발표 예정</span></div>
+      </div>
+      <div id="savedList"></div>
+    </section>
+  </main>
+
+  <p class="foot-note">
+    <span id="updatedAt">–</span><br />
+    정보는 각 사이트 원문을 옮긴 것이라 바뀔 수 있어요. 응모 전 원문을 꼭 확인하세요.<br />
+    <a href="./privacy.html">개인정보처리방침</a>
+  </p>
+
+  <nav class="tabbar" role="tablist" aria-label="화면 이동">
+    <button class="tab-btn" id="tab-events" role="tab" aria-selected="true" aria-controls="panel-events" data-tab="events">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      오늘의 이벤트
+    </button>
+    <button class="tab-btn" id="tab-filter" role="tab" aria-selected="false" aria-controls="panel-filter" data-tab="filter">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+      필터
+      <span class="dot" id="filterDot"></span>
+    </button>
+    <button class="tab-btn" id="tab-saved" role="tab" aria-selected="false" aria-controls="panel-saved" data-tab="saved">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>
+      내 응모함
+      <span class="count-badge" id="savedBadge"></span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ 상태 ============ */
+  var DATA = null;              // events.json 내용
+  var EVENTS = [];              // 마감 지난 것 제외한 이벤트
+  var BY_ID = Object.create(null);
+  var SAVED_KEY = "eventmoa.saved.v1";
+  var FILTER_KEY = "eventmoa.filters.v1";
+  var saved = loadSaved();
+  var filters = loadFilters();
+  var query = "";
+  var sortKey = "deadline";
+  var pageSize = 40;
+  var shown = pageSize;
+  var currentTab = "events";
+
+  var DAY_MS = 86400000;
+
+  /* ============ 도우미 ============ */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function todayKST() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+    } catch (e) {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+  }
+  var TODAY = todayKST();
+
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    var p = dateStr.split("-").map(Number);
+    var t = TODAY.split("-").map(Number);
+    if (p.length !== 3) return null;
+    return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(t[0], t[1] - 1, t[2])) / DAY_MS);
+  }
+  function shortDate(dateStr) {
+    if (!dateStr) return "";
+    var p = dateStr.split("-").map(Number);
+    if (p.length !== 3) return dateStr;
+    var wd = "일월화수목금토"[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()];
+    return (p[1]) + "." + p[2] + "(" + wd + ")";
+  }
+  function won(v) {
+    if (!v) return "";
+    if (v >= 10000) {
+      var man = v / 10000;
+      return "약 " + (man % 1 === 0 ? man : man.toFixed(1)) + "만원";
+    }
+    return "약 " + v.toLocaleString("ko-KR") + "원";
+  }
+  function ddayInfo(ev) {
+    var d = daysUntil(ev.deadline);
+    if (d === null) return { text: "상시", cls: "always", rank: 9999 };
+    if (d <= 0) return { text: "오늘 마감", cls: "today", rank: 0 };
+    if (d <= 3) return { text: "D-" + d, cls: "soon", rank: d };
+    return { text: "D-" + d, cls: "", rank: d };
+  }
+  function esc(s) { return String(s == null ? "" : s); }
+  // 수집한 원문 링크 중 http(s)만 허용한다.
+  function safeUrl(u) {
+    return /^https?:\/\//i.test(String(u || "")) ? u : "#";
+  }
+
+  function loadSaved() {
+    try {
+      var raw = localStorage.getItem(SAVED_KEY);
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (e) { return {}; }
+  }
+  function persistSaved() {
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch (e) { /* 저장 공간 부족 등 */ }
+  }
+  function loadFilters() {
+    var base = { categories: [], methods: [], loginFree: false };
+    try {
+      var raw = localStorage.getItem(FILTER_KEY);
+      if (!raw) return base;
+      var obj = JSON.parse(raw) || {};
+      return {
+        categories: Array.isArray(obj.categories) ? obj.categories : [],
+        methods: Array.isArray(obj.methods) ? obj.methods : [],
+        loginFree: !!obj.loginFree
+      };
+    } catch (e) { return base; }
+  }
+  function persistFilters() {
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify(filters)); } catch (e) {}
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+  }
+
+  /* ============ 데이터 불러오기 ============ */
+  function fetchData(bust) {
+    var url = "./events.json" + (bust ? "?t=" + Date.now() : "");
+    return fetch(url, { cache: bust ? "reload" : "default" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (doc) {
+        DATA = doc || {};
+        EVENTS = (doc && doc.events) || [];
+        EVENTS = EVENTS.filter(function (e) {
+          var d = daysUntil(e.deadline);
+          return d === null || d >= 0;
+        });
+        BY_ID = Object.create(null);
+        EVENTS.forEach(function (e) { BY_ID[e.id] = e; });
+        refreshSavedSnapshots();
+        return doc;
+      });
+  }
+
+  function refreshSavedSnapshots() {
+    // 저장해 둔 항목의 마감일·발표일은 최신 데이터로 갱신한다(정보가 바뀌는 경우 대비).
+    var changed = false;
+    Object.keys(saved).forEach(function (id) {
+      var live = BY_ID[id];
+      if (!live) return;
+      var s = saved[id];
+      ["deadline", "announce_date", "title", "prize", "link", "source"].forEach(function (f) {
+        if (live[f] && s[f] !== live[f]) { s[f] = live[f]; changed = true; }
+      });
+    });
+    if (changed) persistSaved();
+  }
+
+  /* ============ 필터·정렬 ============ */
+  function matches(ev) {
+    if (filters.categories.length && filters.categories.indexOf(ev.prize_category) < 0) return false;
+    if (filters.methods.length && filters.methods.indexOf(ev.entry_method) < 0) return false;
+    if (filters.loginFree && ev.login_required !== false) return false;
+    if (query) {
+      var hay = (ev.title + " " + ev.prize + " " + ev.source + " " + (ev.entry_method || "")).toLowerCase();
+      var words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) < 0) return false;
+    }
+    return true;
+  }
+
+  function sortEvents(list) {
+    var arr = list.slice();
+    if (sortKey === "value") {
+      arr.sort(function (a, b) {
+        var av = a.prize_value || 0, bv = b.prize_value || 0;
+        if (bv !== av) return bv - av;
+        return (daysUntil(a.deadline) === null ? 9999 : daysUntil(a.deadline)) - (daysUntil(b.deadline) === null ? 9999 : daysUntil(b.deadline));
+      });
+    } else if (sortKey === "winners") {
+      arr.sort(function (a, b) {
+        var aw = a.winners || 0, bw = b.winners || 0;
+        if (bw !== aw) return bw - aw;
+        return (daysUntil(a.deadline) === null ? 9999 : daysUntil(a.deadline)) - (daysUntil(b.deadline) === null ? 9999 : daysUntil(b.deadline));
+      });
+    } else {
+      arr.sort(function (a, b) {
+        var ad = daysUntil(a.deadline), bd = daysUntil(b.deadline);
+        ad = ad === null ? 9999 : ad; bd = bd === null ? 9999 : bd;
+        if (ad !== bd) return ad - bd;
+        var av = a.prize_value || 0, bv = b.prize_value || 0;
+        if (bv !== av) return bv - av;
+        return esc(a.title).localeCompare(esc(b.title), "ko");
+      });
+    }
+    return arr;
+  }
+
+  function filtered() { return sortEvents(EVENTS.filter(matches)); }
+
+  /* ============ 카드 ============ */
+  function cardNode(ev) {
+    var card = el("article", "card");
+    card.dataset.id = ev.id;
+
+    var top = el("div", "card-top");
+    var dd = ddayInfo(ev);
+    top.appendChild(el("span", "dday " + dd.cls, dd.text));
+    if (ev.prize_category && ev.prize_category !== "기타") top.appendChild(el("span", "tag cat", ev.prize_category));
+    top.appendChild(el("span", "tag", ev.source));
+
+    var isSaved = !!saved[ev.id];
+    var saveBtn = el("button", "save-btn");
+    saveBtn.type = "button";
+    saveBtn.setAttribute("aria-pressed", isSaved ? "true" : "false");
+    saveBtn.innerHTML = isSaved ? "★ 담음" : "☆ 응모함";
+    saveBtn.addEventListener("click", function () { toggleSave(ev, saveBtn); });
+    top.appendChild(saveBtn);
+    card.appendChild(top);
+
+    card.appendChild(el("h3", null, ev.title));
+
+    var prizeLine = el("p", "prize-line");
+    prizeLine.appendChild(el("span", "gift", "🎁"));
+    prizeLine.appendChild(el("span", "prize-text", ev.prize || "경품 정보 없음"));
+    if (ev.prize_value) prizeLine.appendChild(el("span", "value-pill", won(ev.prize_value)));
+    card.appendChild(prizeLine);
+
+    var meta = el("p", "meta-line");
+    if (ev.winners) {
+      var s0 = el("span");
+      s0.innerHTML = "당첨 <b>" + Number(ev.winners).toLocaleString("ko-KR") + "명</b>";
+      meta.appendChild(s0);
+    }
+    if (ev.deadline) {
+      var s1 = el("span");
+      s1.innerHTML = "마감 <b>" + shortDate(ev.deadline) + "</b>";
+      meta.appendChild(s1);
+    }
+    if (ev.announce_date) {
+      var s2 = el("span");
+      s2.innerHTML = "발표 " + shortDate(ev.announce_date);
+      meta.appendChild(s2);
+    }
+    if (meta.childNodes.length) card.appendChild(meta);
+
+    var badges = el("div", "badges");
+    if (ev.login_required === false) badges.appendChild(el("span", "badge free", "로그인 없이"));
+    else if (ev.login_required === true) badges.appendChild(el("span", "badge need", "로그인 필요"));
+    else badges.appendChild(el("span", "badge unknown", "로그인 확인 필요"));
+    if (ev.entry_method) badges.appendChild(el("span", "badge method", ev.entry_method));
+    if (ev.also_on && ev.also_on.length) badges.appendChild(el("span", "badge multi", "외 " + ev.also_on.length + "곳에도"));
+    card.appendChild(badges);
+
+    var foot = el("div", "card-foot");
+    var a = el("a", "cta", "원문에서 응모하기 →");
+    a.href = safeUrl(ev.link);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.addEventListener("click", function () {
+      if (saved[ev.id]) return;
+      saveEvent(ev);
+      saveBtn.setAttribute("aria-pressed", "true");
+      saveBtn.innerHTML = "★ 담음";
+      card.classList.add("is-saved");
+      updateSavedBadge();
+      toast("응모함에 담았어요. 응모하고 체크해 두세요.");
+    });
+    foot.appendChild(a);
+    card.appendChild(foot);
+    return card;
+  }
+
+  function renderList() {
+    var list = $("#list");
+    var empty = $("#listEmpty");
+    var more = $("#loadMore");
+    var items = filtered();
+
+    list.textContent = "";
+    arrayClear(empty);
+
+    if (!DATA) {
+      renderSkeleton(list);
+      more.hidden = true;
+      $("#listCount").textContent = "불러오는 중…";
+      return;
+    }
+    $("#listCount").textContent = items.length.toLocaleString("ko-KR") + "건";
+    if (!items.length) {
+      more.hidden = true;
+      if (!EVENTS.length) {
+        renderDataEmpty(empty);
+      } else {
+        renderFilterEmpty(empty);
+      }
+      return;
+    }
+    var slice = items.slice(0, shown);
+    var frag = document.createDocumentFragment();
+    slice.forEach(function (ev) { frag.appendChild(cardNode(ev)); });
+    list.appendChild(frag);
+    more.hidden = items.length <= shown;
+    more.textContent = "더 보기 (" + (items.length - shown).toLocaleString("ko-KR") + "건 남음)";
+  }
+
+  function arrayClear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function renderSkeleton(list) {
+    for (var i = 0; i < 4; i++) list.appendChild(el("div", "skeleton"));
+  }
+
+  function renderDataEmpty(box) {
+    var wrap = el("div", "empty");
+    wrap.appendChild(el("span", "emoji", "🎈"));
+    wrap.appendChild(el("h3", null, "아직 모은 이벤트가 없어요"));
+    wrap.appendChild(el("p", null, "경품 이벤트를 모으는 중이에요. 매일 0시·12시에 새로 모아 오니 잠시 뒤 다시 열어 주세요."));
+    var b = el("button", "ghost", "다시 불러오기");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      b.textContent = "불러오는 중…";
+      loadAll(true);
+    });
+    wrap.appendChild(b);
+    box.appendChild(wrap);
+  }
+
+  function renderFilterEmpty(box) {
+    var wrap = el("div", "empty");
+    wrap.appendChild(el("span", "emoji", "🔍"));
+    wrap.appendChild(el("h3", null, "조건에 맞는 이벤트가 없어요"));
+    wrap.appendChild(el("p", null, query ? "검색어나 필터를 조금 넓혀 보세요." : "필터를 풀면 오늘 응모할 수 있는 이벤트를 모두 볼 수 있어요."));
+    var b = el("button", "ghost", "필터·검색 초기화");
+    b.type = "button";
+    b.addEventListener("click", function () {
+      query = "";
+      $("#q").value = "";
+      $("#qClear").classList.remove("show");
+      filters = { categories: [], methods: [], loginFree: false };
+      persistFilters();
+      shown = pageSize;
+      syncFilterUI();
+      renderList();
+    });
+    wrap.appendChild(b);
+    box.appendChild(wrap);
+  }
+
+  function renderError(message) {
+    $("#list").textContent = "";
+    var box = $("#listEmpty");
+    arrayClear(box);
+    var wrap = el("div", "empty");
+    wrap.appendChild(el("span", "emoji", "📡"));
+    wrap.appendChild(el("h3", null, "이벤트 목록을 불러오지 못했어요"));
+    wrap.appendChild(el("p", null, message));
+    var b = el("button", "ghost", "다시 시도");
+    b.type = "button";
+    b.addEventListener("click", function () { loadAll(true); });
+    wrap.appendChild(b);
+    box.appendChild(wrap);
+    $("#listCount").textContent = "–";
+    $("#loadMore").hidden = true;
+  }
+
+  /* ============ 응모함 ============ */
+  function saveEvent(ev) {
+    saved[ev.id] = {
+      id: ev.id,
+      title: ev.title,
+      prize: ev.prize,
+      deadline: ev.deadline || null,
+      announce_date: ev.announce_date || null,
+      link: ev.link,
+      source: ev.source,
+      done: false,
+      result: null,
+      savedAt: new Date().toISOString()
+    };
+    persistSaved();
+  }
+
+  function toggleSave(ev, btn) {
+    if (saved[ev.id]) {
+      delete saved[ev.id];
+      persistSaved();
+      if (btn) { btn.setAttribute("aria-pressed", "false"); btn.innerHTML = "☆ 응모함"; }
+      toast("응모함에서 뺐어요.");
+    } else {
+      saveEvent(ev);
+      if (btn) { btn.setAttribute("aria-pressed", "true"); btn.innerHTML = "★ 담음"; }
+      toast("응모함에 담았어요.");
+    }
+    var card = btn && btn.closest ? btn.closest(".card") : null;
+    if (card) card.classList.toggle("is-saved", !!saved[ev.id]);
+    updateSavedBadge();
+    if (currentTab === "saved") renderSaved();
+  }
+
+  function savedEntries() {
+    return Object.keys(saved).map(function (id) {
+      var s = saved[id];
+      var live = BY_ID[id];
+      return {
+        id: id,
+        title: s.title,
+        prize: s.prize,
+        deadline: (live && live.deadline) || s.deadline,
+        announce_date: (live && live.announce_date) || s.announce_date,
+        link: (live && live.link) || s.link,
+        source: (live && live.source) || s.source,
+        done: !!s.done,
+        result: s.result || null,
+        alive: !!live
+      };
+    }).sort(function (a, b) {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      var ad = a.announce_date || a.deadline || "9999-12-31";
+      var bd = b.announce_date || b.deadline || "9999-12-31";
+      return ad < bd ? -1 : ad > bd ? 1 : 0;
+    });
+  }
+
+  function renderSaved() {
+    var box = $("#savedList");
+    arrayClear(box);
+    var entries = savedEntries();
+    var summary = $("#savedSummary");
+
+    if (!entries.length) {
+      summary.hidden = true;
+      var wrap = el("div", "empty");
+      wrap.appendChild(el("span", "emoji", "🗂️"));
+      wrap.appendChild(el("h3", null, "응모함이 비어 있어요"));
+      wrap.appendChild(el("p", null, "목록에서 '☆ 응모함'을 누르면 여기에 담겨요. 마감일과 발표일을 한눈에 모아 볼 수 있어요."));
+      var b = el("button", "ghost", "오늘의 이벤트 보기");
+      b.type = "button";
+      b.addEventListener("click", function () { switchTab("events"); });
+      wrap.appendChild(b);
+      box.appendChild(wrap);
+      updateSavedBadge(0);
+      return;
+    }
+
+    summary.hidden = false;
+    var doneCount = entries.filter(function (e) { return e.done; }).length;
+    var upcoming = entries.filter(function (e) {
+      if (!e.announce_date) return false;
+      var d = daysUntil(e.announce_date);
+      return d !== null && d >= 0;
+    }).length;
+    $("#sumSaved").textContent = entries.length;
+    $("#sumDone").textContent = doneCount;
+    $("#sumAnnounce").textContent = upcoming;
+    updateSavedBadge(entries.length);
+
+    entries.forEach(function (e) {
+      var item = el("div", "saved-item");
+      if (e.done) item.classList.add("done");
+      if (e.result === "win") item.classList.add("win");
+
+      var top = el("div", "saved-top");
+      var check = el("button", "check");
+      check.type = "button";
+      check.setAttribute("aria-pressed", e.done ? "true" : "false");
+      check.setAttribute("aria-label", e.title + " 응모 완료 표시");
+      check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>';
+      check.addEventListener("click", function () {
+        saved[e.id].done = !saved[e.id].done;
+        persistSaved();
+        renderSaved();
+      });
+      top.appendChild(check);
+
+      var t = el("div", "saved-title");
+      t.appendChild(el("h3", null, e.title));
+      t.appendChild(el("p", "prize", "🎁 " + (e.prize || "경품 정보 없음")));
+      top.appendChild(t);
+      item.appendChild(top);
+
+      var metaRow = el("div", "saved-meta");
+      if (e.deadline) {
+        var d = daysUntil(e.deadline);
+        var dl = el("span", "badge " + (d !== null && d <= 3 ? "need" : "unknown"), (d !== null && d < 0 ? "마감 지남 " : "마감 ") + shortDate(e.deadline));
+        metaRow.appendChild(dl);
+      }
+      metaRow.appendChild(el("span", "badge method", e.source));
+      if (e.result === "win") metaRow.appendChild(el("span", "badge free", "🏆 당첨"));
+      if (e.result === "lose") metaRow.appendChild(el("span", "badge unknown", "낙첨"));
+      if (!e.alive) metaRow.appendChild(el("span", "badge unknown", "목록에서 내려감"));
+      item.appendChild(metaRow);
+
+      if (e.announce_date) {
+        var d2 = daysUntil(e.announce_date);
+        var ann = el("div", "announce" + (d2 !== null && d2 < 0 ? " past" : ""));
+        var label = d2 === null ? "" : d2 < 0 ? "발표일이 지났어요" : d2 === 0 ? "오늘이 발표일이에요" : "발표까지 " + d2 + "일";
+        ann.innerHTML = "📣 <span>발표 <b>" + shortDate(e.announce_date) + "</b> · " + label + "</span>";
+        item.appendChild(ann);
+      }
+
+      var row = el("div", "saved-row");
+      if (e.done) {
+        var winBtn = el("button", "mini" + (e.result === "win" ? " win-on" : ""), "🏆 당첨");
+        winBtn.type = "button";
+        winBtn.addEventListener("click", function () {
+          saved[e.id].result = saved[e.id].result === "win" ? null : "win";
+          persistSaved(); renderSaved();
+        });
+        var loseBtn = el("button", "mini" + (e.result === "lose" ? " lose-on" : ""), "낙첨");
+        loseBtn.type = "button";
+        loseBtn.addEventListener("click", function () {
+          saved[e.id].result = saved[e.id].result === "lose" ? null : "lose";
+          persistSaved(); renderSaved();
+        });
+        row.appendChild(winBtn);
+        row.appendChild(loseBtn);
+      }
+      var link = el("a", "mini link", "원문 보기 ↗");
+      link.href = safeUrl(e.link);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      row.appendChild(link);
+      var del = el("button", "mini del", "삭제");
+      del.type = "button";
+      del.addEventListener("click", function () {
+        delete saved[e.id];
+        persistSaved();
+        renderSaved();
+        renderList();
+        toast("응모함에서 지웠어요.");
+      });
+      row.appendChild(del);
+      item.appendChild(row);
+      box.appendChild(item);
+    });
+  }
+
+  function updateSavedBadge(count) {
+    var n = typeof count === "number" ? count : Object.keys(saved).length;
+    var badge = $("#savedBadge");
+    if (n > 0) { badge.textContent = n > 99 ? "99+" : n; badge.classList.add("show"); }
+    else badge.classList.remove("show");
+  }
+
+  /* ============ 필터 UI ============ */
+  function categoryList() {
+    var base = ["상품권·포인트", "커피·간식", "전자기기", "식품·생활", "뷰티·문화", "기타"];
+    var present = {};
+    EVENTS.forEach(function (e) { present[e.prize_category] = (present[e.prize_category] || 0) + 1; });
+    return base.filter(function (c) { return present[c] || c !== "기타"; });
+  }
+
+  function methodList() {
+    var counts = {};
+    EVENTS.forEach(function (e) {
+      if (!e.entry_method) return;
+      counts[e.entry_method] = (counts[e.entry_method] || 0) + 1;
+    });
+    return Object.keys(counts)
+      .sort(function (a, b) { return counts[b] - counts[a]; })
+      .slice(0, 9)
+      .map(function (m) { return { name: m, count: counts[m] }; });
+  }
+
+  function chipToggle(container, label, selected, onToggle) {
+    var b = el("button", "choice", label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", selected ? "true" : "false");
+    b.addEventListener("click", function () {
+      var now = b.getAttribute("aria-pressed") !== "true";
+      b.setAttribute("aria-pressed", now ? "true" : "false");
+      onToggle(now);
+    });
+    container.appendChild(b);
+  }
+
+  function buildFilterUI() {
+    var catBox = $("#categoryChips");
+    var metBox = $("#methodChips");
+    arrayClear(catBox); arrayClear(metBox);
+
+    categoryList().forEach(function (c) {
+      chipToggle(catBox, c, filters.categories.indexOf(c) >= 0, function (on) {
+        filters.categories = toggleIn(filters.categories, c, on);
+        filtersChanged();
+      });
+    });
+
+    methodList().forEach(function (m) {
+      chipToggle(metBox, m.name + " " + m.count, filters.methods.indexOf(m.name) >= 0, function (on) {
+        filters.methods = toggleIn(filters.methods, m.name, on);
+        filtersChanged();
+      });
+    });
+
+    $("#loginFreeSwitch").setAttribute("aria-checked", filters.loginFree ? "true" : "false");
+  }
+
+  function toggleIn(arr, value, on) {
+    var out = arr.filter(function (x) { return x !== value; });
+    if (on) out.push(value);
+    return out;
+  }
+
+  function filtersChanged() {
+    persistFilters();
+    var n = filtered().length;
+    $("#filterCount").textContent = n.toLocaleString("ko-KR") + "건";
+    syncFilterIndicators();
+  }
+
+  function syncFilterIndicators() {
+    var active = filters.categories.length + filters.methods.length + (filters.loginFree ? 1 : 0);
+    $("#filterDot").classList.toggle("show", active > 0);
+    renderActiveFilterChips();
+  }
+
+  function renderActiveFilterChips() {
+    var box = $("#activeFilters");
+    arrayClear(box);
+    var parts = filters.categories.concat(filters.methods);
+    if (filters.loginFree) parts.push("로그인 없이");
+    if (!parts.length && !query) return;
+    parts.forEach(function (p) {
+      var b = el("button", "chip-x");
+      b.type = "button";
+      b.appendChild(el("span", null, p));
+      b.appendChild(el("b", null, "✕"));
+      b.addEventListener("click", function () {
+        filters.categories = filters.categories.filter(function (x) { return x !== p; });
+        filters.methods = filters.methods.filter(function (x) { return x !== p; });
+        if (p === "로그인 없이") filters.loginFree = false;
+        persistFilters();
+        buildFilterUI();
+        syncFilterIndicators();
+        shown = pageSize;
+        renderList();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function syncFilterUI() {
+    buildFilterUI();
+    filtersChanged();
+    $("#loginFreeSwitch").setAttribute("aria-checked", filters.loginFree ? "true" : "false");
+  }
+
+  /* ============ 탭 ============ */
+  function switchTab(name) {
+    currentTab = name;
+    ["events", "filter", "saved"].forEach(function (t) {
+      $("#panel-" + t).hidden = t !== name;
+      $("#tab-" + t).setAttribute("aria-selected", t === name ? "true" : "false");
+    });
+    if (name === "filter") filtersChanged();
+    if (name === "saved") renderSaved();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* ============ 통계 ============ */
+  function renderStats() {
+    if (!DATA) {
+      ["#statOpen", "#statWeek", "#statFree"].forEach(function (s) { $(s).textContent = "–"; });
+      return;
+    }
+    var open = EVENTS.length;
+    var week = EVENTS.filter(function (e) {
+      var d = daysUntil(e.deadline);
+      return d !== null && d >= 0 && d <= 7;
+    }).length;
+    var free = EVENTS.filter(function (e) { return e.login_required === false; }).length;
+    $("#statOpen").textContent = open.toLocaleString("ko-KR");
+    $("#statWeek").textContent = week.toLocaleString("ko-KR");
+    $("#statFree").textContent = free.toLocaleString("ko-KR");
+    var gen = (DATA && (DATA.generated_at_kst || DATA.generated_at)) || "";
+    $("#updatedAt").textContent = gen ? gen.slice(0, 16).replace("T", " ") + " 기준 · 출처 한푼줍줍·모아득·오늘역대가" : "수집 시각 정보 없음";
+  }
+
+  /* ============ 실행 ============ */
+  function loadAll(bust) {
+    return fetchData(bust)
+      .then(function () {
+        renderStats();
+        buildFilterUI();
+        syncFilterIndicators();
+        shown = pageSize;
+        renderList();
+        renderSaved();
+        updateSavedBadge();
+      })
+      .catch(function (err) {
+        var msg = String(err && err.message || err);
+        if (location.protocol === "file:") {
+          msg = "파일을 직접 열면 데이터를 읽을 수 없어요. 폴더에서 `python3 -m http.server 8000` 을 실행한 뒤 http://localhost:8000 으로 열어 주세요.";
+        } else {
+          msg = "events.json 을 읽지 못했어요(" + msg + "). 잠시 뒤 다시 시도해 주세요.";
+        }
+        renderError(msg);
+      });
+  }
+
+  function bind() {
+    document.querySelectorAll(".tab-btn").forEach(function (b) {
+      b.addEventListener("click", function () { switchTab(b.dataset.tab); });
+    });
+
+    $("#sort").addEventListener("change", function (e) {
+      sortKey = e.target.value;
+      shown = pageSize;
+      renderList();
+    });
+
+    var q = $("#q");
+    var timer = null;
+    q.addEventListener("input", function () {
+      $("#qClear").classList.toggle("show", !!q.value);
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        query = q.value.trim();
+        shown = pageSize;
+        renderList();
+        syncFilterIndicators();
+      }, 140);
+    });
+    q.addEventListener("search", function () {
+      query = q.value.trim();
+      shown = pageSize;
+      renderList();
+    });
+    $("#qClear").addEventListener("click", function () {
+      q.value = "";
+      query = "";
+      $("#qClear").classList.remove("show");
+      shown = pageSize;
+      renderList();
+      syncFilterIndicators();
+      q.focus();
+    });
+
+    $("#loadMore").addEventListener("click", function () {
+      shown += pageSize;
+      renderList();
+    });
+
+    $("#loginFreeSwitch").addEventListener("click", function () {
+      filters.loginFree = !filters.loginFree;
+      this.setAttribute("aria-checked", filters.loginFree ? "true" : "false");
+      filtersChanged();
+    });
+
+    $("#resetFilters").addEventListener("click", function () {
+      filters = { categories: [], methods: [], loginFree: false };
+      persistFilters();
+      syncFilterUI();
+      shown = pageSize;
+      renderList();
+      toast("필터를 초기화했어요.");
+    });
+
+    $("#applyFilters").addEventListener("click", function (e) {
+      e.preventDefault();
+      switchTab("events");
+      shown = pageSize;
+      renderList();
+    });
+
+    // 앱 설치 배너
+    var deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      $("#installBtn").hidden = false;
+    });
+    $("#installBtn").addEventListener("click", function () {
+      if (!deferredPrompt) { $("#installBtn").hidden = true; return; }
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () {
+        deferredPrompt = null;
+        $("#installBtn").hidden = true;
+      });
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () { /* file:// 등 */ });
+      });
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    bind();
+    updateSavedBadge();
+    renderStats();
+    renderSkeleton($("#list"));
+    loadAll(false);
+  });
+})();
+</script>
+</body>
+</html>
