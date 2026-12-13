@@ -3,7 +3,7 @@
  * - events.json 은 네트워크 우선: 매일 0시·12시에 새로 수집되므로 최신 목록을 먼저 시도하고,
  *   네트워크가 없을 때만 마지막으로 받아 둔 목록을 보여 준다.
  */
-const CACHE_NAME = 'eventmoa-v1';
+const CACHE_NAME = 'eventmoa-v2';
 const SHELL = [
   './index.html',
   './manifest.json',
