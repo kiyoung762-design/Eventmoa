@@ -392,10 +392,22 @@
   .check {
     width: 24px; height: 24px; flex: 0 0 24px; border-radius: 8px;
     border: 1.5px solid #ddd2cb; background: #fff; display: grid; place-items: center;
-    padding: 0; margin-top: 1px;
+    padding: 0; margin-top: 1px; color: #fff;
   }
-  .check[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+  /* 체크하지 않은 상태는 '빈 칸'으로 보이게 한다. 표시가 있으면 응모 완료로 읽히기 때문. */
+  .check[aria-pressed="false"] { border-style: dashed; border-color: #d3c8c0; }
+  .check[aria-pressed="true"] { background: var(--ok); border: 1.5px solid var(--ok); }
   .check svg { width: 14px; height: 14px; }
+  .saved-hint {
+    margin: 0 0 10px; font-size: 11.5px; line-height: 1.55; color: var(--muted);
+  }
+  .saved-hint b { color: var(--ink-2); font-weight: 800; }
+  .saved-state {
+    font-size: 11px; font-weight: 800; border-radius: 7px; padding: 3px 7px;
+    border: 1px solid transparent;
+  }
+  .saved-state.todo { background: #f7f4f2; color: #9c918a; border: 1px dashed #ddd2cb; }
+  .saved-state.done { background: var(--ok-soft); color: var(--ok); }
   .saved-title { flex: 1; min-width: 0; }
   .saved-title h3 { font-size: 14px; margin: 0; font-weight: 700; line-height: 1.35; }
   .saved-title p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
@@ -574,6 +586,7 @@
         <span class="count" id="savedUpdated">기기에만 저장돼요</span>
       </div>
       <div class="saved-tally" id="savedTally" hidden></div>
+      <p class="saved-hint" id="savedHint" hidden>✓ 칸은 <b>직접 응모를 마친 이벤트</b>에만 눌러 주세요. 담기만 한 이벤트는 <b>응모 전</b>으로 표시돼요.</p>
       <div class="saved-summary" id="savedSummary" hidden>
         <div><b id="sumSaved">0</b><span>담은 이벤트</span></div>
         <div><b id="sumDone">0</b><span>응모 완료</span></div>
@@ -1136,6 +1149,7 @@
     if (!entries.length) {
       summary.hidden = true;
       $("#savedTally").hidden = true;
+      $("#savedHint").hidden = true;
       var wrap = el("div", "empty");
       wrap.appendChild(el("span", "emoji", "🗂️"));
       wrap.appendChild(el("h3", null, "응모함이 비어 있어요"));
@@ -1150,6 +1164,7 @@
     }
 
     summary.hidden = false;
+    $("#savedHint").hidden = false;
     renderTally(entries);
     var doneCount = entries.filter(function (e) { return e.done; }).length;
     var upcoming = entries.filter(function (e) {
@@ -1179,8 +1194,11 @@
       var check = el("button", "check");
       check.type = "button";
       check.setAttribute("aria-pressed", e.done ? "true" : "false");
-      check.setAttribute("aria-label", e.title + " 응모 완료 표시");
-      check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>';
+      check.setAttribute("aria-label", e.title + (e.done ? " 응모 완료 해제" : " 응모 완료로 표시"));
+      // 체크한 상태에서만 체크 표시를 그린다(안 한 상태에 표시가 있으면 응모 완료로 오해된다).
+      check.innerHTML = e.done
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>'
+        : '';
       check.addEventListener("click", function () {
         saved[e.id].done = !saved[e.id].done;
         if (!saved[e.id].done) saved[e.id].result = null;
@@ -1188,6 +1206,7 @@
         renderSaved();
         syncListCards();
         updateSavedBadge();
+        toast(saved[e.id].done ? "응모 완료로 표시했어요. 다시 누르면 풀려요." : "응모 전으로 되돌렸어요.");
       });
       top.appendChild(check);
 
@@ -1198,6 +1217,7 @@
       item.appendChild(top);
 
       var metaRow = el("div", "saved-meta");
+      metaRow.appendChild(el("span", "saved-state " + (e.done ? "done" : "todo"), e.done ? "✓ 응모 완료" : "응모 전"));
       if (e.deadline) {
         var d = daysUntil(e.deadline);
         var dl = el("span", "badge " + (d !== null && d <= 3 ? "need" : "unknown"), (d !== null && d < 0 ? "마감 지남 " : "마감 ") + shortDate(e.deadline));
