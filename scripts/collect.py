@@ -764,7 +764,6 @@ OPAQUE_HOSTS = (
     "play.google.com",
     "apps.apple.com",
     "pf.kakao.com",
-    "toss.im",
     "kakaobank.onelink.me",
     "vo.la",
     "sople.me",
@@ -846,10 +845,15 @@ def _wait_turn(host: str, gap: float) -> None:
 
 
 def _decode_body(raw: bytes, ctype: str) -> str:
+    # utf-8 을 먼저 시도한다(요즘 한국 사이트는 대부분 utf-8이고, 헤더가 cp949 로 잘못 적힌 곳도 있다).
     m = re.search(r"charset=([\w-]+)", ctype or "", re.I)
-    candidates = [m.group(1)] if m else []
-    candidates += ["utf-8", "cp949", "euc-kr"]
+    candidates = ["utf-8"] + ([m.group(1)] if m else []) + ["cp949", "euc-kr"]
+    seen: set[str] = set()
     for enc in candidates:
+        key = enc.lower()
+        if key in seen:
+            continue
+        seen.add(key)
         try:
             return raw.decode(enc)
         except (LookupError, UnicodeDecodeError):
@@ -964,10 +968,9 @@ def _check_link(url: str, event_title: str, gap: float, timeout: int) -> dict:
                 resp.close()
             status = res["status"]
             if method == "HEAD":
-                if status in (404, 410):
-                    break  # 더 볼 것 없이 죽은 링크
-                # 본문이 필요하거나(제목·문구 확인) HEAD 가 막힌 곳은 GET 으로 다시 본다.
-                if (not opaque) or status >= 400:
+                # 본문이 필요하거나(제목·문구 확인), HEAD 가 막힌 곳, HEAD 가 404 라도
+                # GET 으로는 열리는 사이트(HEAD 미지원)가 있어 의심스러우면 GET 으로 확정한다.
+                if status in (404, 410) or (not opaque) or status >= 400:
                     _fill_from_get()
             break
         except requests.exceptions.SSLError:
@@ -1003,8 +1006,10 @@ def _check_link(url: str, event_title: str, gap: float, timeout: int) -> dict:
         res["note"] = res["note"] or f"HTTP {status}(살려 둠)"
         return res
 
-    # 게시물 주소가 사라지고 사이트 홈으로 보내는 경우(게시물 → 목록/홈 리다이렉트)
-    if _is_home_like(res["final"]) and not _is_home_like(url):
+    # 게시물 주소가 사라지고 그 사이트의 홈으로 보내는 경우(게시물 → 목록/홈 리다이렉트).
+    # 다른 사이트로 넘어가며 그 사이트 홈이 되는 경우는 캠페인 마이크로사이트일 수 있어
+    # 죽었다고 단정하지 않고 제목 일치 검사에 맡긴다.
+    if _is_home_like(res["final"]) and not _is_home_like(url) and _host_of(res["final"]) == host:
         res["dead"] = "홈으로 리다이렉트"
         return res
 
