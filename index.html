@@ -481,6 +481,41 @@
   .foot-links { margin-top: 2px; }
   .foot-note a { color: #857a74; }
 
+  /* ---------- 피클 초대 배너 ---------- */
+  .invite-card {
+    position: relative;
+    margin: 4px 14px 10px;
+    padding: 13px 40px 13px 15px;
+    background: var(--surface);
+    border: 1px solid #f3e1d9;
+    border-left: 3px solid #f5b3a1;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(45, 30, 22, .03);
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .invite-card.hide { opacity: 0; transform: translateY(4px); }
+  .invite-title {
+    margin: 0; font-size: 13px; font-weight: 700;
+    color: var(--ink-2); letter-spacing: -.2px;
+  }
+  .invite-desc { margin: 3px 0 10px; font-size: 12px; color: var(--muted); }
+  .invite-btn {
+    display: inline-block; text-decoration: none;
+    padding: 7px 13px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand-deep);
+    border: 1px solid #f8cfc3;
+    font-size: 12px; font-weight: 700; letter-spacing: -.2px;
+  }
+  .invite-btn:active { background: #ffe0d6; }
+  .invite-close {
+    position: absolute; top: 8px; right: 8px;
+    width: 24px; height: 24px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 50%;
+    background: transparent; color: #b9ada6;
+  }
+  .invite-close svg { width: 13px; height: 13px; }
+
   /* ---------- 시작 화면 ---------- */
   .splash {
     position: fixed; inset: 0; z-index: 100;
@@ -629,6 +664,16 @@
     </section>
   </main>
 
+  <!-- 피클 초대 배너: 정보 영역 근처의 조용한 카드. 닫으면 이 기기에 기억해 둔다. -->
+  <aside class="invite-card" id="pickleInvite" aria-label="AI 비서 피클 소개">
+    <button class="invite-close" id="pickleInviteClose" type="button" aria-label="피클 소개 닫기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <p class="invite-title">✨ AI 비서 피클 만나보기</p>
+    <p class="invite-desc">일상의 심부름을 대신해 줘요</p>
+    <a class="invite-btn" href="https://pickle.com/i/QQZYPV8XFB9W" target="_blank" rel="noopener">피클 만나보기</a>
+  </aside>
+
   <div class="foot-note">
     <p class="foot-brand">산타박스 — 흩어진 경품 이벤트를 한 상자에</p>
     <p><span id="updatedAt">–</span></p>
@@ -659,6 +704,25 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
+
+<script>
+/* 피클 초대 배너: 닫은 적이 있으면 그리지 않고, 닫으면 이 기기에 기억한다. */
+(function () {
+  var KEY = "eventmoa.pickleInvite.v1";
+  var card = document.getElementById("pickleInvite");
+  if (!card) return;
+  var dismissed = false;
+  try { dismissed = localStorage.getItem(KEY) === "1"; } catch (e) { /* 저장 못 하는 환경 */ }
+  if (dismissed) { if (card.parentNode) card.parentNode.removeChild(card); return; }
+
+  var closeBtn = document.getElementById("pickleInviteClose");
+  if (closeBtn) closeBtn.addEventListener("click", function () {
+    try { localStorage.setItem(KEY, "1"); } catch (e) {}
+    card.classList.add("hide");
+    setTimeout(function () { if (card.parentNode) card.parentNode.removeChild(card); }, 200);
+  });
+})();
+</script>
 
 <script>
 /* 시작 화면: 2초 뒤 저절로 사라지고, 누르면 바로 닫힌다. */
