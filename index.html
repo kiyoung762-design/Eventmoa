@@ -137,6 +137,13 @@
   .ib-open { margin-top: 9px; }
   .ig-open { margin-top: 8px; border-radius: 11px; padding: 10px 12px; font-size: 12.5px; }
   .ib-open:active, .ig-open:active { transform: scale(.98); }
+  /* 카톡으로 이 앱 링크 보내기 — 설치 동선(카톡 공유 → 카톡에서 열기 → 사파리)의 첫 단추 */
+  .ig-share {
+    display: block; width: 100%; margin-top: 6px; padding: 9px 12px;
+    border: 1px solid #f2d9cf; background: #fffaf7; border-radius: 11px;
+    font-size: 12px; font-weight: 800; color: var(--brand-deep); text-align: center;
+  }
+  .ig-share:active { transform: scale(.99); }
 
   .install-guide {
     position: relative;
@@ -365,6 +372,15 @@
     border: 1px solid var(--line); background: #fff; border-radius: 12px;
     padding: 9px 11px; font-size: 12.5px; color: var(--ink-2); font-weight: 600;
   }
+  /* 이벤트 카드 공유 — 원문 응모 버튼 옆의 작은 버튼 */
+  .share-card-btn {
+    flex: 0 0 auto; border: 1px solid #e7d9d0; background: #fff; border-radius: 12px;
+    padding: 10px 12px; font-size: 13px; font-weight: 800; color: var(--ink-2);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .share-card-btn:active { transform: translateY(1px); }
+  /* 공유 링크로 들어와 펴 준 카드 */
+  .card.shared-hl { box-shadow: 0 0 0 2px var(--brand), var(--shadow); }
 
   .load-more {
     width: 100%; margin-top: 12px; padding: 12px;
@@ -542,6 +558,12 @@
   }
   .foot-links { margin-top: 2px; }
   .foot-note a { color: #857a74; }
+  .foot-share {
+    display: inline-block; margin-top: 4px; padding: 5px 12px;
+    border: 1px solid #f2d9cf; background: #fffaf7; border-radius: 999px;
+    font-size: 11.5px; font-weight: 800; color: var(--brand-deep);
+  }
+  .foot-share:active { transform: scale(.98); }
 
   /* ---------- 피클 초대 배너 ---------- */
   .invite-card {
@@ -678,6 +700,7 @@
       </ul>
       <p class="ig-note" id="installGuideNote" hidden></p>
       <button class="ig-open" type="button" id="installGuideOpen" hidden>사파리로 열기</button>
+      <button class="ig-share" type="button" id="installGuideShare">💬 카톡으로 이 앱 보내기 (나에게 보내기 가능)</button>
     </section>
 
     <!-- 오늘의 이벤트 -->
@@ -783,6 +806,7 @@
       각 이벤트의 권리는 해당 주최 측에 있습니다.
     </p>
     <p class="foot-links"><a href="./privacy.html">개인정보처리방침</a></p>
+    <button class="foot-share" type="button" id="appShareFoot">💬 친구에게 산타박스 알려 주기</button>
   </div>
 
   <nav class="tabbar" role="tablist" aria-label="화면 이동">
@@ -842,6 +866,179 @@
 </script>
 
 <script>
+/* =========================================================================
+   카카오톡 공유 — 급똥과 같은 카카오 앱 키·같은 도메인(kiyoung762-design.github.io)의 피드 카드
+   · 카톡 카드는 인앱 브라우저에서 열리므로 설명 끝에 '아이폰은 사파리로 열어 주세요'를 넣는다
+   · 1) Kakao.Share → 2) OS 공유 시트(navigator.share) → 3) 클립보드 복사
+   ========================================================================= */
+(function () {
+  "use strict";
+
+  var KAKAO_KEY = "560058eeac56bf51018986bbd66d431c"; // 급똥·서식왕과 같은 카카오 JavaScript 키
+  var SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js";
+  var IOS_HINT = "아이폰은 사파리로 열어 주세요";
+
+  // 앱 폴더 주소(끝에 /). 공유 카드·복사 문구에 들어가는 링크의 기준.
+  function appUrl() {
+    return location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
+  }
+  function iconUrl() { return appUrl() + "icon-512.png"; }
+
+  var sdkPromise = null;
+  function initKakao() {
+    try {
+      if (!window.Kakao || typeof window.Kakao.init !== "function") return false;
+      if (!window.Kakao.Share) { try { window.Kakao.init(KAKAO_KEY); } catch (e) {} }
+      return !!(window.Kakao.Share && window.Kakao.isInitialized && window.Kakao.isInitialized());
+    } catch (e) {
+      return false;
+    }
+  }
+  function ensureKakao() {
+    if (initKakao()) return Promise.resolve(true);
+    if (sdkPromise) return sdkPromise;
+    sdkPromise = new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = SDK_URL;
+      s.async = true;
+      s.onload = function () { resolve(initKakao()); };
+      s.onerror = function () { resolve(false); };
+      document.head.appendChild(s);
+    });
+    return sdkPromise;
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2000);
+  }
+
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function copyFallback(payload) {
+    if (copyText(payload.text)) {
+      toast("공유 문구를 복사했어요. 카카오톡에 붙여넣어 보내세요.");
+      return true;
+    }
+    toast("공유 링크: " + payload.url);
+    return false;
+  }
+
+  // 3단 폴백으로 보낸다. true 를 돌려주면 '보낼 길을 찾았다'는 뜻.
+  function send(payload) {
+    return ensureKakao().then(function (ready) {
+      if (ready) {
+        try {
+          window.Kakao.Share.sendDefault({
+            objectType: "feed",
+            content: {
+              title: payload.title,
+              description: payload.description,
+              imageUrl: payload.imageUrl,
+              link: payload.link
+            },
+            buttons: [{ title: payload.buttonText, link: payload.link }]
+          });
+          toast("카카오톡으로 보냅니다.");
+          return true;
+        } catch (e) {}
+      }
+      if (navigator.share) {
+        return navigator.share({ title: payload.title, text: payload.text, url: payload.url })
+          .then(function () { return true; })
+          .catch(function (e) {
+            if (e && e.name === "AbortError") return true; // 사용자가 공유를 닫음
+            return copyFallback(payload);
+          });
+      }
+      return copyFallback(payload);
+    });
+  }
+
+  function shortDate(s) {
+    var m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? Number(m[2]) + "/" + Number(m[3]) : "";
+  }
+
+  // 이벤트 카드 하나를 친구에게 보낸다 — 받는 사람은 그 이벤트가 펴진 앱으로 들어온다
+  function shareEvent(ev) {
+    if (!ev || !ev.id) return false;
+    var url = appUrl() + "?ev=" + encodeURIComponent(ev.id) +
+      (ev.title ? "&q=" + encodeURIComponent(ev.title) : "");
+    var title = "🎁 " + (ev.title || "산타박스 이벤트");
+    var bits = [];
+    if (ev.prize) bits.push(ev.prize);
+    if (ev.deadline) bits.push("마감 " + shortDate(ev.deadline));
+    if (ev.winners) bits.push("당첨 " + Number(ev.winners).toLocaleString("ko-KR") + "명");
+    bits.push(IOS_HINT);
+    var description = bits.filter(Boolean).join(" · ");
+    var text = [title, description, url]
+      .concat(ev.link ? ["원문: " + ev.link] : [])
+      .join("\n");
+    return send({
+      title: title,
+      description: description,
+      imageUrl: iconUrl(),
+      link: { mobileWebUrl: url, webUrl: url },
+      url: url,
+      buttonText: "산타박스에서 보기",
+      text: text
+    });
+  }
+
+  // 앱 자체를 알린다 — 아이폰 설치 동선(카톡 공유 → 카톡에서 열기 → 사파리로 열기)의 첫 단추
+  function shareApp() {
+    var url = appUrl();
+    var title = "🎁 산타박스 — 오늘 응모할 경품, 마감 임박순";
+    var description = "한푼줍줍·모아득·오늘역대가의 경품 이벤트를 마감 임박순으로 모아 보여 줘요. " + IOS_HINT;
+    return send({
+      title: title,
+      description: description,
+      imageUrl: iconUrl(),
+      link: { mobileWebUrl: url, webUrl: url },
+      url: url,
+      buttonText: "산타박스 열기",
+      text: [title, description, url].join("\n")
+    });
+  }
+
+  window.SantaboxShare = { shareEvent: shareEvent, shareApp: shareApp };
+
+  // 설치 안내 카드·링크말의 '카톡으로 보내기' 버튼을 연결한다
+  var igShare = document.getElementById("installGuideShare");
+  if (igShare) igShare.addEventListener("click", function () { shareApp(); });
+  var footShare = document.getElementById("appShareFoot");
+  if (footShare) footShare.addEventListener("click", function () { shareApp(); });
+})();
+</script>
+
+<script>
 (function () {
   "use strict";
 
@@ -858,6 +1055,13 @@
   var pageSize = 40;
   var shown = pageSize;
   var currentTab = "events";
+
+  // 공유받은 링크(?ev=이벤트id&q=제목)로 들어오면 그 이벤트를 펴서 보여 준다
+  var shareParams = (function () {
+    try { return new URLSearchParams(location.search); } catch (e) { return null; }
+  })();
+  var SHARED_EVENT_ID = shareParams ? String(shareParams.get("ev") || "").trim() : "";
+  var SHARED_QUERY = shareParams ? String(shareParams.get("q") || "").trim() : "";
 
   var DAY_MS = 86400000;
 
@@ -1177,6 +1381,16 @@
       toast("응모함에 담았어요. 응모하고 체크해 두세요.");
     });
     foot.appendChild(a);
+
+    // 카톡 공유: 이 이벤트 카드를 친구에게 보낸다(받는 사람은 이 이벤트가 펴진 앱으로 들어온다)
+    var shareBtn = el("button", "share-card-btn", "공유");
+    shareBtn.type = "button";
+    shareBtn.setAttribute("aria-label", "이 이벤트를 카카오톡으로 공유");
+    shareBtn.addEventListener("click", function () {
+      if (window.SantaboxShare) window.SantaboxShare.shareEvent(ev);
+    });
+    foot.appendChild(shareBtn);
+
     card.appendChild(foot);
     return card;
   }
@@ -1215,6 +1429,21 @@
   }
 
   function arrayClear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  // 공유 링크로 들어온 이벤트 카드를 화면 가운데로 펴고 잠깐 강조한다
+  function revealSharedEvent(id) {
+    var cards = document.querySelectorAll("#list .card");
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].dataset.id !== id) continue;
+      var card = cards[i];
+      card.classList.add("shared-hl");
+      try { card.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      catch (e) { if (card.scrollIntoView) card.scrollIntoView(); }
+      toast("공유받은 이벤트를 열었어요.");
+      setTimeout(function () { card.classList.remove("shared-hl"); }, 4000);
+      return;
+    }
+  }
 
   function renderSkeleton(list) {
     for (var i = 0; i < 4; i++) list.appendChild(el("div", "skeleton"));
@@ -1914,10 +2143,17 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     bind();
+    if (SHARED_QUERY) {
+      var qInput = $("#q");
+      if (qInput) { qInput.value = SHARED_QUERY; $("#qClear").classList.add("show"); }
+      query = SHARED_QUERY;
+    }
     updateSavedBadge();
     renderStats();
     renderSkeleton($("#list"));
-    loadAll(false);
+    loadAll(false).then(function () {
+      if (SHARED_EVENT_ID) revealSharedEvent(SHARED_EVENT_ID);
+    });
   });
 })();
 </script>

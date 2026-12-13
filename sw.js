@@ -3,7 +3,7 @@
  * - events.json 은 네트워크 우선: 매일 0시·12시에 새로 수집되므로 최신 목록을 먼저 시도하고,
  *   네트워크가 없을 때만 마지막으로 받아 둔 목록을 보여 준다.
  */
-const CACHE_NAME = 'santabox-v4'; // v4: 카톡 인앱에서 '사파리로 열기' 버튼(인앱 안내 바 · 설치 안내) 추가
+const CACHE_NAME = 'santabox-v5'; // v5: 카톡 공유(이벤트 카드·앱) 버튼 + 공유 링크(?ev=)로 들어오면 그 카드를 펴기
 const SHELL = [
   './index.html',
   './manifest.json',
