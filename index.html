@@ -107,6 +107,39 @@
     border: 0; border-radius: 999px; padding: 7px 12px;
     font-size: 12px; font-weight: 700;
   }
+
+  /* ---------- 앱 설치 안내 (급똥·산타박스·서식왕 공통 문구) ---------- */
+  .install-guide {
+    position: relative;
+    margin: 10px 14px 0;
+    padding: 12px 40px 12px 14px;
+    background: var(--surface);
+    border: 1px solid #f3e1d9;
+    border-left: 3px solid var(--brand);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(45, 30, 22, .03);
+  }
+  .ig-title { margin: 0 0 7px; font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: -.2px; }
+  .ig-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ig-row { display: flex; gap: 7px; align-items: flex-start; padding: 7px 9px; border: 1px solid #f1e6e0; border-radius: 11px; background: #fffdfb; }
+  .ig-row.is-now { border-color: #f8cfc3; background: #fff7f3; }
+  .ig-ico { font-size: 13px; line-height: 1.2; }
+  .ig-body { min-width: 0; flex: 1; }
+  .ig-os { display: block; font-size: 11.5px; font-weight: 800; color: var(--ink-2); letter-spacing: -.2px; }
+  .ig-row.is-now .ig-os { color: var(--brand-deep); }
+  .ig-now { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 9.5px; font-weight: 800; vertical-align: 1px; }
+  .ig-text { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.45; }
+  .ig-row.is-now .ig-text { color: #7a3a24; }
+  .ig-note { margin: 8px 0 0; padding: 7px 9px; border-radius: 10px; background: #fff4e2; color: #8a5a2a; font-size: 11px; line-height: 1.5; }
+  .ig-close {
+    position: absolute; top: 8px; right: 8px;
+    width: 24px; height: 24px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 50%;
+    background: transparent; color: #b9ada6;
+  }
+  .ig-close svg { width: 13px; height: 13px; }
+  .install-guide.hide { display: none; }
   .hero-stats {
     display: flex; gap: 8px; margin-top: 16px; position: relative; z-index: 1;
   }
@@ -580,6 +613,31 @@
   </header>
 
   <main>
+    <!-- 앱 설치 안내: 급똥·산타박스·서식왕이 같은 문구를 쓴다. 지금 기기의 줄을 위로 올려 강조하고, 닫으면 기기에 기억한다. -->
+    <section class="install-guide" id="installGuide" aria-label="앱 설치 안내">
+      <button class="ig-close" id="installGuideClose" type="button" aria-label="설치 안내 닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <p class="ig-title">📲 산타박스 앱으로 설치</p>
+      <ul class="ig-list" id="installGuideRows">
+        <li class="ig-row" data-os="android">
+          <span class="ig-ico" aria-hidden="true">🤖</span>
+          <span class="ig-body">
+            <span class="ig-os">안드로이드</span>
+            <span class="ig-text">플레이 스토어에서 '산타박스' (출시 준비 중 — 그 전까지 크롬에서 '홈 화면에 추가')</span>
+          </span>
+        </li>
+        <li class="ig-row" data-os="ios">
+          <span class="ig-ico" aria-hidden="true">🍎</span>
+          <span class="ig-body">
+            <span class="ig-os">아이폰</span>
+            <span class="ig-text">사파리로 열기 → 공유 버튼 → '홈 화면에 추가'</span>
+          </span>
+        </li>
+      </ul>
+      <p class="ig-note" id="installGuideNote" hidden></p>
+    </section>
+
     <!-- 오늘의 이벤트 -->
     <section class="tab-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events">
       <button class="auto-btn" id="autoToggle" type="button" aria-pressed="false">
@@ -1650,21 +1708,93 @@
       renderList();
     });
 
-    // 앱 설치 배너
+    // 앱 설치 배너 — 안드로이드는 플레이 스토어(출시 준비 중), 아이폰은 사파리 홈 화면 추가.
+    // 문구는 급똥·서식왕과 똑같이 쓰고, 지금 기기의 줄을 위로 올려 강조한다.
     var deferredPrompt = null;
+    var IG_DISMISS_KEY = "santabox_install_banner_dismissed";
+    var igEnv = (function () {
+      var ua = navigator.userAgent || "";
+      var isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      var isAndroid = /Android/.test(ua);
+      var inApp = "";
+      if (/KAKAOTALK/i.test(ua)) inApp = "카카오톡";
+      else if (/NAVER\(inapp/i.test(ua)) inApp = "네이버 앱";
+      else if (/Instagram/i.test(ua)) inApp = "인스타그램";
+      else if (/FBAN|FBAV|FB_IAB/i.test(ua)) inApp = "페이스북";
+      else if (/Line\//i.test(ua)) inApp = "라인";
+      return { isIOS: isIOS, isAndroid: isAndroid, isMobile: isIOS || isAndroid, inApp: inApp };
+    })();
+
+    function isStandalone() {
+      try {
+        if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+        if (navigator.standalone === true) return true;
+      } catch (e) {}
+      return false;
+    }
+    function isGuideDismissed() {
+      try { return localStorage.getItem(IG_DISMISS_KEY) === "1"; } catch (e) { return false; }
+    }
+
+    function renderInstallGuide() {
+      var guide = $("#installGuide");
+      if (!guide) return;
+      guide.classList.toggle("hide", isGuideDismissed() || isStandalone());
+
+      var rowsEl = $("#installGuideRows");
+      var nowKey = igEnv.isIOS ? "ios" : (igEnv.isAndroid ? "android" : "");
+      Array.prototype.forEach.call(rowsEl.querySelectorAll(".ig-row"), function (row) {
+        var isNow = row.getAttribute("data-os") === nowKey;
+        row.classList.toggle("is-now", isNow);
+        var osEl = row.querySelector(".ig-os");
+        var tag = row.querySelector(".ig-now");
+        if (isNow && !tag) {
+          tag = document.createElement("span");
+          tag.className = "ig-now";
+          tag.textContent = "지금 이 기기";
+          osEl.appendChild(tag);
+        } else if (!isNow && tag) {
+          tag.parentNode.removeChild(tag);
+        }
+      });
+      // 아이폰이면 사파리 안내를 먼저 보여 준다
+      if (nowKey === "ios") rowsEl.insertBefore(rowsEl.querySelector('[data-os="ios"]'), rowsEl.firstChild);
+
+      var noteEl = $("#installGuideNote");
+      var note = "";
+      if (igEnv.inApp) note = "지금은 " + igEnv.inApp + " 안이에요. 오른쪽 위(또는 아래) ⋮ → 다른 브라우저로 열기로 사파리/크롬에서 열면 설치할 수 있어요.";
+      else if (!igEnv.isMobile) note = "PC에서는 주소창 오른쪽의 설치 아이콘(⊕)을 누르면 설치돼요.";
+      noteEl.textContent = note;
+      noteEl.hidden = !note;
+    }
+
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
       deferredPrompt = e;
       $("#installBtn").hidden = false;
     });
     $("#installBtn").addEventListener("click", function () {
-      if (!deferredPrompt) { $("#installBtn").hidden = true; return; }
-      deferredPrompt.prompt();
-      deferredPrompt.userChoice.then(function () {
-        deferredPrompt = null;
-        $("#installBtn").hidden = true;
-      });
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () {
+          deferredPrompt = null;
+          $("#installBtn").hidden = true;
+          renderInstallGuide();
+        });
+        return;
+      }
+      // 설치 창을 못 띄우는 환경(아이폰·인앱 브라우저)이면 아래 설치 안내를 펴서 보여 준다
+      try { localStorage.removeItem(IG_DISMISS_KEY); } catch (e) {}
+      renderInstallGuide();
+      var guide = $("#installGuide");
+      if (guide) guide.scrollIntoView({ behavior: "smooth", block: "center" });
     });
+    $("#installGuideClose").addEventListener("click", function () {
+      try { localStorage.setItem(IG_DISMISS_KEY, "1"); } catch (e) {}
+      renderInstallGuide();
+    });
+    renderInstallGuide();
+    if (!isStandalone()) $("#installBtn").hidden = false;
 
     // 다른 창·탭에서 응모 상태가 바뀌면 이 화면도 맞춘다.
     window.addEventListener("storage", function (e) {
