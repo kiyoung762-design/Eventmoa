@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>이벤트 모아 — 오늘 응모할 경품, 마감 임박순</title>
-<meta name="description" content="한푼줍줍·모아득·오늘역대가에 흩어진 경품 이벤트를 마감 임박순으로 모아 보여줍니다. 로그인 없이 응모 가능한 이벤트만 골라 볼 수 있어요." />
+<meta name="description" content="한푼줍줍·모아득·오늘역대가에 흩어진 경품 이벤트를 마감 임박순으로 모아 보여줍니다. 로그인 없이 응모 가능한 이벤트, 자동 응모 대상(객관식·퀴즈)만 골라 볼 수 있어요." />
 <meta name="theme-color" content="#ef4b2f" />
 <meta name="application-name" content="이벤트 모아" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -150,6 +150,39 @@
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23857a74' stroke-width='3'><path d='M6 9l6 6 6-6'/></svg>");
     background-repeat: no-repeat; background-position: right 9px center;
   }
+  /* ---------- 자동응모 ---------- */
+  .auto-btn {
+    width: 100%; display: flex; align-items: center; gap: 11px; text-align: left;
+    border: 1px solid #f4c8bb; border-radius: 16px; padding: 11px 13px;
+    background: linear-gradient(135deg, #fff8f5, #ffece6 60%, #ffe2d7);
+    box-shadow: 0 10px 22px -18px rgba(200, 60, 20, .9);
+    margin: 0 0 10px; transition: box-shadow .16s ease, transform .16s ease;
+  }
+  .auto-btn:active { transform: translateY(1px); }
+  .auto-btn .auto-ico { font-size: 21px; line-height: 1; flex: 0 0 auto; }
+  .auto-btn .auto-txt { flex: 1; min-width: 0; }
+  .auto-btn .auto-txt b { display: block; font-size: 14.5px; font-weight: 800; letter-spacing: -.3px; }
+  .auto-btn .auto-txt small { display: block; margin-top: 2px; font-size: 11.5px; color: #a06b5b; }
+  .auto-btn .auto-count {
+    flex: 0 0 auto; font-size: 12px; font-weight: 800; color: #fff;
+    background: var(--brand); border-radius: 999px; padding: 4px 9px;
+  }
+  .auto-btn[aria-pressed="true"] {
+    background: linear-gradient(135deg, #ff6b3f 0%, var(--brand) 55%, var(--brand-deep) 100%);
+    border-color: var(--brand-deep);
+    box-shadow: 0 12px 26px -16px rgba(239, 75, 47, .95);
+  }
+  .auto-btn[aria-pressed="true"] .auto-txt b,
+  .auto-btn[aria-pressed="true"] .auto-txt small { color: #fff; }
+  .auto-btn[aria-pressed="true"] .auto-txt small { opacity: .9; }
+  .auto-btn[aria-pressed="true"] .auto-count { background: #fff; color: var(--brand-deep); }
+  .auto-note {
+    margin: -2px 0 11px; padding: 10px 12px;
+    background: #fff9f5; border: 1px dashed #f3cabf; border-radius: 13px;
+    font-size: 12px; line-height: 1.6; color: #7a5548; word-break: keep-all;
+  }
+  .auto-note b { color: var(--brand-deep); }
+
   .active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 2px 10px; }
   .chip-x {
     border: 1px solid var(--line); background: var(--surface);
@@ -251,6 +284,7 @@
   .badge.method { background: #eef4ff; color: #2f5fae; }
   .badge.multi { background: #f5f1ff; color: #6a4fd1; }
   .badge.check { background: #fff6e5; color: #a9691a; border-color: #f2dcb4; }
+  .badge.auto { background: #fff1eb; color: var(--brand-deep); border-color: #f7cfc3; }
   .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
   .cta {
     flex: 1; text-align: center; text-decoration: none;
@@ -468,6 +502,19 @@
   <main>
     <!-- 오늘의 이벤트 -->
     <section class="tab-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events">
+      <button class="auto-btn" id="autoToggle" type="button" aria-pressed="false">
+        <span class="auto-ico" aria-hidden="true">🤖</span>
+        <span class="auto-txt">
+          <b>자동응모</b>
+          <small id="autoHint">로그인 없이 퀴즈·투표·설문만 모아 보기</small>
+        </span>
+        <span class="auto-count" id="autoCount">–</span>
+      </button>
+      <p class="auto-note" id="autoNote" hidden>
+        <b>이 목록은 꼬마(비서)가 매일 아침 자동으로 응모해 드려요.</b>
+        조건에 맞는 이벤트를 골라 대신 응모하고(하루 최대 5건), 결과는 그날 아침 알림으로 알려 드려요.
+        주소나 추가 개인정보를 묻는 이벤트, 주관식 의견만 있는 설문은 자동 응모에서 빠지거나 초안만 받아요.
+      </p>
       <div class="sortbar">
         <label class="sr-only" for="sort">정렬</label>
         <select class="sort-select" id="sort">
@@ -650,7 +697,7 @@
     try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch (e) { /* 저장 공간 부족 등 */ }
   }
   function loadFilters() {
-    var base = { categories: [], methods: [], loginFree: false };
+    var base = { categories: [], methods: [], loginFree: false, auto: false };
     try {
       var raw = localStorage.getItem(FILTER_KEY);
       if (!raw) return base;
@@ -658,7 +705,8 @@
       return {
         categories: Array.isArray(obj.categories) ? obj.categories : [],
         methods: Array.isArray(obj.methods) ? obj.methods : [],
-        loginFree: !!obj.loginFree
+        loginFree: !!obj.loginFree,
+        auto: !!obj.auto
       };
     } catch (e) { return base; }
   }
@@ -713,6 +761,7 @@
 
   /* ============ 필터·정렬 ============ */
   function matches(ev) {
+    if (filters.auto && !autoEligible(ev)) return false;
     if (filters.categories.length && filters.categories.indexOf(ev.prize_category) < 0) return false;
     if (filters.methods.length && filters.methods.indexOf(ev.entry_method) < 0) return false;
     if (filters.loginFree && ev.login_required !== false) return false;
@@ -752,6 +801,19 @@
   }
 
   function filtered() { return sortEvents(EVENTS.filter(matches)); }
+
+  /* ============ 자동응모 대상 ============ */
+  // 수집기가 events.json 에 실어 보내는 auto_enterable 을 먼저 믿고, 필드가 없는
+  // 예전 목록이면 같은 기준(로그인 없이 확인 + 퀴즈·투표·설문)으로 화면에서 판정한다.
+  var AUTO_METHODS = ["퀴즈", "투표", "설문", "폼 작성", "간단 응모"];
+  function autoEligible(ev) {
+    if (!ev) return false;
+    if (typeof ev.auto_enterable === "boolean") return ev.auto_enterable;
+    if (ev.login_required !== false) return false;
+    if (ev.flags && ev.flags.indexOf("mismatch") >= 0) return false;
+    return AUTO_METHODS.indexOf(ev.entry_method) >= 0;
+  }
+  function autoCount() { return EVENTS.filter(autoEligible).length; }
 
   /* ============ 카드 ============ */
   // 저장 상태를 카드 배지·테두리에 반영한다.
@@ -853,6 +915,7 @@
     else if (ev.login_required === true) badges.appendChild(el("span", "badge need", "로그인 필요"));
     else badges.appendChild(el("span", "badge unknown", "로그인 확인 필요"));
     if (ev.entry_method) badges.appendChild(el("span", "badge method", ev.entry_method));
+    if (autoEligible(ev)) badges.appendChild(el("span", "badge auto", "🤖 자동응모"));
     if (ev.also_on && ev.also_on.length) badges.appendChild(el("span", "badge multi", "외 " + ev.also_on.length + "곳에도"));
     if (ev.flags && ev.flags.indexOf("mismatch") >= 0) {
       var chk = el("span", "badge check", "원문 확인 필요");
@@ -934,17 +997,20 @@
   }
 
   function renderFilterEmpty(box) {
+    var autoOnly = !query && filters.auto && !filters.categories.length && !filters.methods.length && !filters.loginFree;
     var wrap = el("div", "empty");
-    wrap.appendChild(el("span", "emoji", "🔍"));
-    wrap.appendChild(el("h3", null, "조건에 맞는 이벤트가 없어요"));
-    wrap.appendChild(el("p", null, query ? "검색어나 필터를 조금 넓혀 보세요." : "필터를 풀면 오늘 응모할 수 있는 이벤트를 모두 볼 수 있어요."));
+    wrap.appendChild(el("span", "emoji", autoOnly ? "🤖" : "🔍"));
+    wrap.appendChild(el("h3", null, autoOnly ? "지금은 자동응모 대상이 없어요" : "조건에 맞는 이벤트가 없어요"));
+    wrap.appendChild(el("p", null, autoOnly
+      ? "로그인 없이 풀 수 있는 퀴즈·투표·설문 이벤트가 지금은 없어요. 자동응모를 한 번 더 누르면 전체 목록을 볼 수 있어요."
+      : (query ? "검색어나 필터를 조금 넓혀 보세요." : "필터를 풀면 오늘 응모할 수 있는 이벤트를 모두 볼 수 있어요.")));
     var b = el("button", "ghost", "필터·검색 초기화");
     b.type = "button";
     b.addEventListener("click", function () {
       query = "";
       $("#q").value = "";
       $("#qClear").classList.remove("show");
-      filters = { categories: [], methods: [], loginFree: false };
+      filters = { categories: [], methods: [], loginFree: false, auto: false };
       persistFilters();
       shown = pageSize;
       syncFilterUI();
@@ -1253,9 +1319,20 @@
   }
 
   function syncFilterIndicators() {
-    var active = filters.categories.length + filters.methods.length + (filters.loginFree ? 1 : 0);
+    var active = filters.categories.length + filters.methods.length + (filters.loginFree ? 1 : 0) + (filters.auto ? 1 : 0);
     $("#filterDot").classList.toggle("show", active > 0);
+    syncAutoUI();
     renderActiveFilterChips();
+  }
+
+  // '🤖 자동응모' 버튼의 겉모습(켜짐 표시·대상 건수·안내 문구)을 상태에 맞춘다.
+  function syncAutoUI() {
+    var btn = $("#autoToggle");
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", filters.auto ? "true" : "false");
+    $("#autoCount").textContent = DATA ? autoCount().toLocaleString("ko-KR") + "건" : "–";
+    $("#autoNote").hidden = !filters.auto;
+    $("#autoHint").textContent = filters.auto ? "눌러서 전체 이벤트 보기" : "로그인 없이 퀴즈·투표·설문만 모아 보기";
   }
 
   function renderActiveFilterChips() {
@@ -1263,6 +1340,7 @@
     arrayClear(box);
     var parts = filters.categories.concat(filters.methods);
     if (filters.loginFree) parts.push("로그인 없이");
+    if (filters.auto) parts.unshift("🤖 자동응모");
     if (!parts.length && !query) return;
     parts.forEach(function (p) {
       var b = el("button", "chip-x");
@@ -1273,6 +1351,7 @@
         filters.categories = filters.categories.filter(function (x) { return x !== p; });
         filters.methods = filters.methods.filter(function (x) { return x !== p; });
         if (p === "로그인 없이") filters.loginFree = false;
+        if (p === "🤖 자동응모") filters.auto = false;
         persistFilters();
         buildFilterUI();
         syncFilterIndicators();
@@ -1287,6 +1366,7 @@
     buildFilterUI();
     filtersChanged();
     $("#loginFreeSwitch").setAttribute("aria-checked", filters.loginFree ? "true" : "false");
+    syncAutoUI();
   }
 
   /* ============ 탭 ============ */
@@ -1327,6 +1407,7 @@
         renderStats();
         buildFilterUI();
         syncFilterIndicators();
+        syncAutoUI();
         shown = pageSize;
         renderList();
         renderSaved();
@@ -1352,6 +1433,21 @@
       sortKey = e.target.value;
       shown = pageSize;
       renderList();
+    });
+
+    // 🤖 자동응모: 자동 응모 대상(로그인 없이 퀴즈·투표·설문)만 모아 보기
+    $("#autoToggle").addEventListener("click", function () {
+      filters.auto = !filters.auto;
+      persistFilters();
+      shown = pageSize;
+      syncFilterIndicators();
+      renderList();
+      if (filters.auto) {
+        var n = autoCount();
+        toast(n ? "자동응모 대상 " + n.toLocaleString("ko-KR") + "건만 보여요." : "지금은 자동응모 대상이 없어요.");
+      } else {
+        toast("전체 이벤트를 보여요.");
+      }
     });
 
     var q = $("#q");
@@ -1393,7 +1489,7 @@
     });
 
     $("#resetFilters").addEventListener("click", function () {
-      filters = { categories: [], methods: [], loginFree: false };
+      filters = { categories: [], methods: [], loginFree: false, auto: false };
       persistFilters();
       syncFilterUI();
       shown = pageSize;

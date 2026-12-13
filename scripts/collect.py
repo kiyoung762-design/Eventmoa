@@ -1125,6 +1125,57 @@ def verify_links(
     return kept, stats
 
 
+# ---------------------------------------------------------------------------
+# 자동 응모 대상 판정 — 앱의 '🤖 자동응모' 필터가 쓰는 필드
+# ---------------------------------------------------------------------------
+#  꼬마(비서)가 매일 아침 대신 응모하는 조건(스케줄 작업 '💰 오늘의 경품 이벤트 + 자동 응모')
+#  가운데 events.json 만으로 판정할 수 있는 것만 본다. 날마다 달라지거나 앱이 직접 셀 수 있는
+#  것(마감까지 남은 날, 경품 금액, 응모한 이벤트)은 여기서 보지 않는다.
+#    · 로그인이 필요 없다고 '확인된' 이벤트만 (null 은 확인 못 한 것이라 제외)
+#    · 응모 방식이 퀴즈·투표·설문처럼 정답이나 선택으로 끝나는 객관식 계열
+#      (댓글·SNS 인증·체험단·방문·구매·출석체크·앱테크는 제외)
+#    · 제목·경품에 댓글·인스타·팔로우·방문·구매·배송지 같은 참여 조건이 붙은 것은 제외
+#      (응모 방식이 '투표'로 잡혀도 실제로는 인스타 댓글형인 경우가 있다)
+#    · 원문 확인 필요(mismatch) 로 표시된 이벤트는 제외
+
+AUTO_ENTER_METHODS = ("퀴즈", "투표", "설문", "폼 작성", "간단 응모")
+AUTO_ENTER_METHOD_HINTS = ("퀴즈", "객관식", "설문", "투표", "ox", "빙고", "초성", "십자말", "정답")
+AUTO_ENTER_BLOCK_WORDS = (
+    "댓글",
+    "덧글",
+    "인스타",
+    "릴스",
+    "해시태그",
+    "팔로우",
+    "스토리",
+    "체험단",
+    "리뷰어",
+    "방문",
+    "매장",
+    "구매",
+    "배송지",
+    "주소",
+)
+
+
+def is_auto_enterable(ev: dict) -> bool:
+    """이 이벤트가 비서의 자동 응모 대상인지(로그인 없이 + 객관식 계열)."""
+    if ev.get("login_required") is not False:
+        return False
+    if "mismatch" in (ev.get("flags") or []):
+        return False
+    low = re.sub(r"\s+", "", f"{ev.get('title', '')} {ev.get('prize', '')}".lower())
+    if any(w in low for w in AUTO_ENTER_BLOCK_WORDS):
+        return False
+    method = (ev.get("entry_method") or "").strip()
+    if method in AUTO_ENTER_METHODS:
+        return True
+    if method and method != "기타":
+        return False
+    # 응모 방식을 못 잡은 이벤트는 제목·경품 문구로 짐작한다.
+    return any(h in low for h in AUTO_ENTER_METHOD_HINTS)
+
+
 def _fmt_won(v: int | None) -> str:
     if not v:
         return "-"
@@ -1196,10 +1247,16 @@ def main() -> int:
     else:
         log("링크 검증 건너뜀(--no-verify)")
 
+    for ev in events:
+        ev["auto_enterable"] = is_auto_enterable(ev)
+    auto_count = sum(1 for ev in events if ev["auto_enterable"])
+    log(f"자동 응모 대상 {auto_count}건 / {len(events)}건 (로그인 없이 확인 + 퀴즈·투표·설문)")
+
     doc = {
         "generated_at": collected_at,
         "generated_at_kst": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
         "count": len(events),
+        "auto_enterable": auto_count,
         "verify": {
             "checked": verify_stats.get("checked", 0),
             "dead": verify_stats.get("dead", 0),
