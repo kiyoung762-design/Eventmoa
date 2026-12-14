@@ -3,14 +3,15 @@
  * - events.json 은 네트워크 우선: 매일 0시·12시에 새로 수집되므로 최신 목록을 먼저 시도하고,
  *   네트워크가 없을 때만 마지막으로 받아 둔 목록을 보여 준다.
  */
-const CACHE_NAME = 'santabox-v5'; // v5: 카톡 공유(이벤트 카드·앱) 버튼 + 공유 링크(?ev=)로 들어오면 그 카드를 펴기
+const CACHE_NAME = 'santabox-v6'; // v6: 구글 로그인(선택) — 내 응모함을 기기 사이에 잇기
 const SHELL = [
   './index.html',
   './manifest.json',
   './privacy.html',
   './icon-192.png',
   './icon-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './pkl-auth.js'
 ];
 
 self.addEventListener('install', (event) => {

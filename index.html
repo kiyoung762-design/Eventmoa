@@ -659,7 +659,10 @@
         <h1>산타박스</h1>
         <p>오늘 응모할 수 있는 경품, 마감 임박순</p>
       </div>
-      <button class="install-btn" id="installBtn" hidden>앱 설치</button>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:6px">
+        <div id="pklAuth" style="display:flex;align-items:center"></div>
+        <button class="install-btn" id="installBtn" hidden>앱 설치</button>
+      </div>
     </div>
 
     <div class="hero-stats">
@@ -1043,6 +1046,7 @@
 })();
 </script>
 
+<script src="pkl-auth.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1525,12 +1529,14 @@
       savedAt: new Date().toISOString()
     };
     persistSaved();
+    cloudPush(ev.id);
   }
 
   function toggleSave(ev, btn) {
     if (saved[ev.id]) {
       delete saved[ev.id];
       persistSaved();
+      cloudDrop(ev.id);
       toast("응모함에서 뺐어요.");
     } else {
       saveEvent(ev);
@@ -1652,6 +1658,7 @@
         saved[e.id].done = !saved[e.id].done;
         if (!saved[e.id].done) saved[e.id].result = null;
         persistSaved();
+        cloudPush(e.id);
         renderSaved();
         syncListCards();
         updateSavedBadge();
@@ -1691,14 +1698,14 @@
         winBtn.type = "button";
         winBtn.addEventListener("click", function () {
           saved[e.id].result = saved[e.id].result === "win" ? null : "win";
-          persistSaved(); renderSaved(); syncListCards();
+          persistSaved(); cloudPush(e.id); renderSaved(); syncListCards();
           if (saved[e.id].result === "win") toast("🎉 당첨! 축하해요. 목록에도 표시했어요.");
         });
         var loseBtn = el("button", "mini" + (e.result === "lose" ? " lose-on" : ""), "낙첨");
         loseBtn.type = "button";
         loseBtn.addEventListener("click", function () {
           saved[e.id].result = saved[e.id].result === "lose" ? null : "lose";
-          persistSaved(); renderSaved(); syncListCards();
+          persistSaved(); cloudPush(e.id); renderSaved(); syncListCards();
         });
         row.appendChild(winBtn);
         row.appendChild(loseBtn);
@@ -1713,6 +1720,7 @@
       del.addEventListener("click", function () {
         delete saved[e.id];
         persistSaved();
+        cloudDrop(e.id);
         renderSaved();
         syncListCards();
         updateSavedBadge();
@@ -1722,6 +1730,34 @@
       item.appendChild(row);
       box.appendChild(item);
     });
+  }
+
+  /* ============ 구글 로그인(선택) — 내 응모함을 기기 사이에 잇기 ============
+     로그인하지 않은 사람은 지금처럼 이 기기에만 저장된다. 로그인하면 이 기기의
+     응모함과 계정의 응모함을 합친다(기기에만 있던 것은 올리고, 계정에만 있던 것은 내린다). */
+  var PKL_COL = "box";
+  function cloudPush(id) {
+    try { if (window.PKL && window.PKL.user() && saved[id]) window.PKL.put(PKL_COL, id, saved[id]); } catch (e) { }
+  }
+  function cloudDrop(id) {
+    try { if (window.PKL && window.PKL.user()) window.PKL.del(PKL_COL, id); } catch (e) { }
+  }
+  function mergeSavedFromCloud() {
+    try { if (!window.PKL || !window.PKL.user()) return; } catch (e) { return; }
+    window.PKL.pull(PKL_COL).then(function (remote) {
+      var added = 0, push = [];
+      Object.keys(remote).forEach(function (id) {
+        if (!saved[id]) { saved[id] = remote[id]; added += 1; }
+      });
+      Object.keys(saved).forEach(function (id) { if (!remote[id]) push.push({ id: id, data: saved[id] }); });
+      if (push.length) window.PKL.putMany(PKL_COL, push);
+      if (!added) return;
+      persistSaved();
+      updateSavedBadge();
+      if (DATA) renderList();
+      if (currentTab === "saved") renderSaved();
+      toast("계정의 응모함에서 " + added + "건을 이 기기에 담았어요");
+    }).catch(function () { });
   }
 
   function updateSavedBadge(count) {
@@ -2148,6 +2184,10 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     bind();
+    if (window.PKL) {
+      window.PKL.mount(document.getElementById("pklAuth"), { key: "eventmoa", toast: toast });
+      window.PKL.onUser(function (u) { if (u) mergeSavedFromCloud(); });
+    }
     if (SHARED_QUERY) {
       var qInput = $("#q");
       if (qInput) { qInput.value = SHARED_QUERY; $("#qClear").classList.add("show"); }
