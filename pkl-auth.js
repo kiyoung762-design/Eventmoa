@@ -115,22 +115,31 @@
       if (options.toast) opt.toast = options.toast;
     }
     if (!el) return;
+    var dark = options && options.theme === "dark";
+    var iconOnly = !!(options && options.iconOnly);
     var btn = document.createElement("button");
     btn.type = "button";
     btn.setAttribute("aria-label", "구글 계정으로 로그인");
     btn.title = "로그인하면 내 목록이 기기 사이에 이어져요";
-    btn.innerHTML = G_ICON + '<span>로그인</span>';
-    btn.style.cssText = "display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 8px;" +
-      "border-radius:999px;background:#fff;border:1px solid rgba(0,0,0,.14);color:#333;" +
-      "font:600 11.5px/1 -apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Malgun Gothic\",system-ui,sans-serif;" +
-      "letter-spacing:-.2px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06);white-space:nowrap;vertical-align:middle";
+    btn.innerHTML = iconOnly ? G_ICON.replace('width="14" height="14"', 'width="18" height="18"') : G_ICON + '<span>로그인</span>';
+    btn.style.cssText = iconOnly
+      ? "display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;" +
+        "border-radius:999px;background:" + (dark ? "rgba(255,255,255,.10)" : "#fff") + ";" +
+        "border:1px solid " + (dark ? "rgba(255,255,255,.22)" : "#e2e8f0") + ";cursor:pointer;" +
+        "box-shadow:0 4px 6px -1px rgba(15,23,42,.12);vertical-align:middle"
+      : "display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 8px;" +
+        "border-radius:999px;" + (dark
+          ? "background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:#fff;"
+          : "background:#fff;border:1px solid rgba(0,0,0,.14);color:#333;box-shadow:0 1px 2px rgba(0,0,0,.06);") +
+        "font:600 11.5px/1 -apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Malgun Gothic\",system-ui,sans-serif;" +
+        "letter-spacing:-.2px;cursor:pointer;white-space:nowrap;vertical-align:middle";
     btn.addEventListener("click", signIn);
 
     var av = document.createElement("img");
     av.alt = "내 프로필";
     av.title = "내 프로필";
-    av.style.cssText = "display:none;width:30px;height:30px;border-radius:50%;object-fit:cover;" +
-      "border:1px solid rgba(0,0,0,.16);background:#e9e9ee;cursor:pointer;vertical-align:middle";
+    av.style.cssText = "display:none;" + (iconOnly ? "width:40px;height:40px;" : "width:30px;height:30px;") +
+      "border-radius:50%;object-fit:cover;border:1px solid rgba(0,0,0,.16);background:#e9e9ee;cursor:pointer;vertical-align:middle";
     av.addEventListener("click", signOut);
 
     el.appendChild(btn);
