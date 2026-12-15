@@ -10,6 +10,7 @@
      · 첫 실행일과 다른 날짜에 앱을 처음 열면(= 두 번째로 여는 날) 팝업이 1회 뜬다.
      · 「별점 남기기」 → 플레이 스토어로 보내고 다시는 묻지 않는다.
      · 「다음에요」     → 30일 뒤에 한 번 더, 그 뒤로는 묻지 않는다.
+     · 묻는 것은 하루에 한 번, 모두 두 번까지 — 답하지 않고 앱을 닫아도 마찬가지다.
    점검용
      주소 끝에 ?rate=preview 를 붙이면 날짜 규칙을 무시하고 팝업 모양을 바로 볼 수 있다
      (이때는 아무것도 저장하지 않는다. 패키지명이 비어 있으면 이 점검 모드도 뜨지 않는다).
@@ -128,6 +129,13 @@ const PLAY_APP_NAME = '산타박스';   // 팝업 문구에 쓰는 앱 이름
   }
 
   function show(state, today, isPreview) {
+    // 띄운 것 자체를 기록한다 — 답하지 않고 앱을 닫아도 하루에 한 번, 모두 두 번까지만 묻는다
+    if (!isPreview && state) {
+      state.prompts = (state.prompts || 0) + 1;
+      state.lastPromptDay = today;
+      save(state);
+    }
+
     var style = el('style');
     style.textContent = CSS;
     (document.head || document.documentElement).appendChild(style);
@@ -173,9 +181,8 @@ const PLAY_APP_NAME = '산타박스';   // 팝업 문구에 쓰는 앱 이름
 
     function finish(how) {
       if (!isPreview && state) {
-        state.prompts = (state.prompts || 0) + 1;
         state.lastPromptDay = today;
-        if (how === 'done' || state.prompts >= MAX_PROMPTS) {
+        if (how === 'done' || (state.prompts || 0) >= MAX_PROMPTS) {
           state.done = true;
         } else {
           state.snoozeUntil = addDays(today, SNOOZE_DAYS);
