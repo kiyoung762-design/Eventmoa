@@ -3,7 +3,7 @@
  * - events.json 은 네트워크 우선: 매일 0시·12시에 새로 수집되므로 최신 목록을 먼저 시도하고,
  *   네트워크가 없을 때만 마지막으로 받아 둔 목록을 보여 준다.
  */
-const CACHE_NAME = 'santabox-v7'; // v7: 로그인 모듈을 다른 앱과 같은 최신본으로(동작 변화 없음)
+const CACHE_NAME = 'santabox-v8'; // v8: 구글플레이 평점 팝업(pkl-rate.js) 추가
 const SHELL = [
   './index.html',
   './manifest.json',
@@ -11,7 +11,8 @@ const SHELL = [
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
-  './pkl-auth.js'
+  './pkl-auth.js',
+  './pkl-rate.js'
 ];
 
 self.addEventListener('install', (event) => {
