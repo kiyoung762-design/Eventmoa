@@ -205,6 +205,13 @@
     display: none; place-items: center; padding: 0;
   }
   .search-clear.show { display: grid; }
+  /* 👀 오늘 방문자 수 — 무료 경량 카운터 */
+  .visit-row { position: relative; z-index: 1; margin-top: 8px; display: flex; justify-content: flex-end; }
+  .today { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .32); color: #fff;
+    font-size: 10.5px; font-weight: 800; white-space: nowrap; letter-spacing: -.01em; }
+  .today[hidden] { display: none; }
+  .today b { font-size: 11.5px; font-weight: 900; }
 
   /* ---------- 목록 ---------- */
   .tab-panel { padding: 14px 14px 24px; }
@@ -676,6 +683,9 @@
       <input id="q" type="search" placeholder="경품·이벤트 검색 (예: 상품권, 커피)" autocomplete="off" />
       <button class="search-clear" id="qClear" type="button" aria-label="검색어 지우기">✕</button>
     </label>
+    <div class="visit-row">
+      <span class="today" id="todayVisitors" hidden aria-live="polite" title="오늘 이 앱을 찾은 방문자 수">👀 오늘 방문자 <b id="todayCount">0</b>명</span>
+    </div>
   </header>
 
   <main>
@@ -2205,5 +2215,64 @@
 
   <!-- 구글플레이 평점 팝업 — 출시 때 채울 패키지명은 pkl-rate.js 맨 위 PLAY_PACKAGE 한 줄 -->
   <script src="pkl-rate.js?v=2"></script>
+
+  <!-- 👀 오늘 방문자 수 — 무료 경량 카운터(하루 1회 +1, 이후 조회). 실패해도 앱은 그대로 동작 -->
+  <script>
+  (function () {
+    var VISIT_API = 'https://abacus.jasoncameron.dev';
+    var VISIT_NS = 'santabox-app';
+    var VISIT_KEY = 'santabox-daily-';
+    var VISIT_SAVED = 'santabox_visit_';
+    function dayKey() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      } catch (e) {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+    }
+    async function initTodayVisitors() {
+      var pill = document.getElementById('todayVisitors'), num = document.getElementById('todayCount');
+      if (!pill || !num) return;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        var day = dayKey();
+        var key = VISIT_KEY + day, seenKey = VISIT_SAVED + day, seen = false;
+        try { seen = localStorage.getItem(seenKey) === '1'; } catch (e) {}
+        if (!seen) { try { seen = sessionStorage.getItem(seenKey) === '1'; } catch (e) {} }
+        var ctl = null, timer = null;
+        try {
+          if (typeof AbortController !== 'undefined') {
+            ctl = new AbortController();
+            timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 4500);
+          }
+        } catch (e) {}
+        var r;
+        try {
+          r = await fetch(VISIT_API + '/' + (seen ? 'get' : 'hit') + '/' + VISIT_NS + '/' + encodeURIComponent(key),
+            { method: 'GET', cache: 'no-store', keepalive: true, signal: ctl ? ctl.signal : undefined });
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (!r || !r.ok) return;
+        var d = await r.json();
+        var n = Number(d && (d.value !== undefined ? d.value : d.count));
+        if (!isFinite(n) || n < 0) return;
+        num.textContent = n.toLocaleString('ko-KR');
+        pill.hidden = false;
+        if (!seen) {
+          try { localStorage.setItem(seenKey, '1'); } catch (e) {}
+          try { sessionStorage.setItem(seenKey, '1'); } catch (e) {}
+        }
+      } catch (e) { /* 오프라인·차단·실패 시에는 조용히 표시하지 않음 */ }
+    }
+    function schedule() {
+      var run = function () { setTimeout(initTodayVisitors, 3000); };
+      if (document.readyState === 'complete') run();
+      else window.addEventListener('load', run, { once: true });
+    }
+    schedule();
+  })();
+  </script>
 </body>
 </html>
