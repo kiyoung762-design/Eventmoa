@@ -1,9 +1,9 @@
 {
- "updated_at": "2026-12-31T08:57:17+09:00",
- "updated_at_kst": "2026-12-31 08:57",
- "total": 84,
- "today": 3,
- "last_date": "2026-12-31",
+ "updated_at": "2027-01-01T08:49:40+09:00",
+ "updated_at_kst": "2027-01-01 08:49",
+ "total": 88,
+ "today": 4,
+ "last_date": "2027-01-01",
  "items": [
   {
    "id": "yeokdaega-6313debbf1",
@@ -592,6 +592,34 @@
    "title": "[우체국물류지원단] 국민 눈높이 기준 예산 운용 적정성 설문조사",
    "prize": "모바일 상품권 1만원권 (30명)",
    "announce": null
+  },
+  {
+   "id": "yeokdaega-d266d3a0b6",
+   "date": "2027-01-01",
+   "title": "[한국항공협회·항공일자리센터] SAF(지속가능항공유) 퀴즈",
+   "prize": "해피콘 모바일 금액권 5천원권 (60명)",
+   "announce": "2027-01-20"
+  },
+  {
+   "id": "yeokdaega-2e84a0e222",
+   "date": "2027-01-01",
+   "title": "[CJ올리브네트웍스] 맥스봉 2027 새해 덕담 한마디",
+   "prize": "네이버페이 포인트 쿠폰 3,000원 (참여자 전원)",
+   "announce": "2027-01-13"
+  },
+  {
+   "id": "yeokdaega-09a6e1e28e",
+   "date": "2027-01-01",
+   "title": "[성북구] 《성북소리》 1월호 독자퀴즈",
+   "prize": "모바일 쿠폰 1매 (20명)",
+   "announce": null
+  },
+  {
+   "id": "yeokdaega-77d75a26e7",
+   "date": "2027-01-01",
+   "title": "피넛Pick peanut desk 출시 기념 퀴즈 이벤트",
+   "prize": "스타벅스 아메리카노 Tall 기프티콘 (10명)",
+   "announce": "2027-01-15"
   }
  ]
 }
